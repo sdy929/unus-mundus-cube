@@ -34,7 +34,9 @@ el('rings').innerHTML=seq(24,i=>'<ellipse rx="78" ry="156" transform="rotate('+i
 el('traces').innerHTML=seq(14,i=>'<ellipse rx="'+(10+i*5.5)+'" ry="'+(145-i*.6)+'" stroke-opacity=".38"/>')
 el('about').onclick=()=>el('details').showModal()
 el('close').onclick=()=>el('details').close()
-let audio,gain
+let audio,gain,ambientOn=false
+window.__cubeSuspendAmbient=()=>{if(audio&&audio.state==='running')audio.suspend().catch(()=>{})}
+window.__cubeResumeAmbient=()=>{if(audio&&ambientOn&&audio.state==='suspended')audio.resume().catch(()=>{})}
 el('sound').onclick=async()=>{
  if(!audio){
  audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination)
@@ -43,7 +45,7 @@ el('sound').onclick=async()=>{
  }
  }
  await audio.resume()
- const on=el('sound').getAttribute('aria-pressed')!=='true'
+ const on=ambientOn=el('sound').getAttribute('aria-pressed')!=='true'
  gain.gain.setTargetAtTime(on?.55:0,audio.currentTime,.25)
  el('sound').setAttribute('aria-pressed',String(on));el('sound').querySelector('span').textContent=on?'Sound on':'Sound off'
 }

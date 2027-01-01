@@ -79,9 +79,11 @@ import {topics,turn,clarify,interpret} from './conversation.mjs'
 import {narrate,silence,settle,primeAudio,preloadCue} from './narration.js'
 const $=id=>document.getElementById(id)
 const R=window.SpeechRecognition||window.webkitSpeechRecognition
-const isWebKit=(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg|OPR|Android/.test(navigator.userAgent))||/iPad|iPhone|iPod/.test(navigator.userAgent)
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+const isWebKit=(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg|OPR|Android/.test(navigator.userAgent))||isIOS
 const QUIET_MS=5500
 const INTERIM_QUIET_MS=6200
+const IOS_SEND_MS=2600
 const POST_AUDIO_MS=isWebKit?750:320
 const topicKeys={0:[],1:['base','touch','size','distance','material'],2:['ladder'],3:['horse'],4:['storm','mood'],5:['flowers','effect']}
 let log=[],auto=false,guide=false,rec=null,generation=0,excluded=[],info='',timer,endTimer=null,startWatchdog=null,emptyRuns=0,wakeLock=null,editingTopic=null,voiceIntroDone=false,micLive=false
@@ -118,7 +120,9 @@ function halt(){
  generation++;clearTimeout(timer);clearEnd();clearWatchdog()
  const had=teardownRec()
  silence()
+ if(window.__cubeResumeAmbient)window.__cubeResumeAmbient()
  document.body.classList.remove('live')
+ $('mic').classList.remove('ready-tap')
  $('mic').textContent='◉ Speak';$('reply').readOnly=false
  return had
 }
@@ -139,9 +143,9 @@ function render(){
  $('past').innerHTML=log.map((r,i)=>'<div class="history"><button data-rewind="'+i+'">Revisit</button><small>'+esc(r.q)+'</small><p>'+esc(r.a)+'</p></div>').join('')
  $('back').disabled=!log.length
  $('guided').textContent=guide?'Pause voice':'Hands-free conversation'
- $('mic').hidden=guide;$('mic').disabled=!R||guide;$('guided').disabled=!R
+ $('mic').hidden=guide&&!isIOS;$('mic').disabled=!R||(guide&&!isIOS);$('guided').disabled=!R
  if(!R)$('reply').placeholder='Type your answer here…'
- status(!R?'Voice isn’t available in this browser. You can type or use keyboard dictation.':guide?'Voice is on. Pause for ~5 seconds after speaking to send.':'Enter to send · Shift + Enter for a new line')
+ status(!R?'Voice isn’t available in this browser. You can type or use keyboard dictation.':guide?(isIOS?'The Keeper will speak each question. Tap “Tap to speak” to answer aloud.':'Voice is on. Pause for ~5 seconds after speaking to send.'):'Enter to send · Shift + Enter for a new line')
  if(!c){$('history').open=false;releaseWakeLock();finish()}
  else if(c.k==='open')preloadCue(topics[c.n]+'_close')
  window.scrollTo(0,0)
@@ -235,6 +239,13 @@ function rewind(i){
  if(i<log.length-1&&!confirm('Return to this earlier question and continue from here?'))return
  pause();const old=log[i];log=log.slice(0,i);excluded=[];info='';$('reply').value=old.a;render();$('history').open=false
 }
+function showReadyToSpeak(label='◉ Tap to speak',msg='Ready · Tap “Tap to speak” to answer aloud, or type below.'){
+ $('reply').readOnly=false
+ $('mic').hidden=false;$('mic').disabled=!R
+ $('mic').textContent=label
+ $('mic').classList.add('ready-tap')
+ status(msg)
+}
 function say(line,last=false){
  halt();const g=generation
  status('Reading aloud…')
@@ -242,6 +253,11 @@ function say(line,last=false){
   if(g!==generation)return
   if(last){pause('');return}
   emptyRuns=0
+  if(isIOS){
+   // iOS Safari requires a direct user tap to activate webkitSpeechRecognition reliably on each turn.
+   showReadyToSpeak()
+   return
+  }
   status('Activating microphone…')
   timer=setTimeout(()=>{if(g===generation)listen()},POST_AUDIO_MS)
  },()=>pause('Audio unavailable. Continue by typing or use Speak.'))
@@ -275,20 +291,19 @@ function listen(){
  function offerTapToSpeak(msg){
   clearWatchdog();teardownRec()
   document.body.classList.remove('live')
-  $('reply').readOnly=false
-  $('mic').hidden=false;$('mic').disabled=!R;$('mic').textContent='◉ Tap to speak'
-  status(msg||'Microphone didn’t activate automatically. Tap “Tap to speak” to answer aloud, or type below.')
+  showReadyToSpeak('◉ Tap to speak',msg||'Tap “Tap to speak” to answer aloud, or type below.')
  }
  function capture(){
   if(!current())return
   clearWatchdog();teardownRec()
+  if(window.__cubeSuspendAmbient)window.__cubeSuspendAmbient()
   const id=++session,valid=()=>current()&&session===id
   const base=$('reply').value.trim()
   let heard=false,started=false,error=''
   try{
    const r=rec=new R()
    r.lang='en-US'
-   // On Safari/iOS WebKit, continuous=false avoids audio-session lockups across turns; onend restarts cleanly.
+   // On Safari/iOS WebKit, continuous=false avoids audio-session lockups across turns.
    r.continuous=!isWebKit
    r.interimResults=true
    status('Activating microphone…')
@@ -296,9 +311,11 @@ function listen(){
     if(!valid()||started)return
     started=true;micLive=true;startRetries=0;clearWatchdog()
     $('reply').readOnly=true
-    $('mic').hidden=guide;$('mic').textContent='Pause mic'
+    $('mic').classList.remove('ready-tap')
+    $('mic').hidden=guide&&!isIOS
+    $('mic').textContent=isIOS?'■ Done speaking':'Pause mic'
     document.body.classList.add('live')
-    if(!endTimer)status('● Listening · Take your time. Pause for ~5 seconds after speaking to send.')
+    if(!endTimer)status(isIOS?'● Listening · Speak your answer now.':'● Listening · Take your time. Pause for ~5 seconds after speaking to send.')
    }
    r.onstart=markLive
    r.onaudiostart=markLive
@@ -367,6 +384,17 @@ function listen(){
     rec=null;micLive=false;session++
     document.body.classList.remove('live')
     $('reply').readOnly=false
+    if(isIOS){
+     // On iOS Safari, never auto-restart recognition asynchronously (causes silent lockups).
+     clearEnd()
+     if($('reply').value.trim()){
+      showReadyToSpeak('◉ Add more','Sending in a moment… tap “Add more” to keep speaking.')
+      endTimer=setTimeout(()=>{if(current()&&$('reply').value.trim())submit()},IOS_SEND_MS)
+     }else{
+      showReadyToSpeak('◉ Tap to speak','Tap “Tap to speak” when you’re ready to answer.')
+     }
+     return
+    }
     if($('reply').value.trim()&&!endTimer)queueEnd(QUIET_MS)
     if(!started&&!heard){
      if(startRetries<2){
@@ -388,17 +416,17 @@ function listen(){
    startWatchdog=setTimeout(()=>{
     if(!valid()||started)return
     teardownRec();session++
-    if(startRetries<2){
+    if(!isIOS&&startRetries<2){
      startRetries++
      status('Reconnecting microphone…')
      resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,450)})
     }else{
-     offerTapToSpeak()
+     offerTapToSpeak('Microphone didn’t activate. Tap “Tap to speak” to try again, or type below.')
     }
    },2200)
    r.start()
   }catch{
-   if(startRetries<2){
+   if(!isIOS&&startRetries<2){
     startRetries++
     resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,450)})
    }else{
@@ -409,9 +437,12 @@ function listen(){
  capture()
 }
 $('mic').onclick=()=>{
- if(micLive){pause();return}
+ if(micLive){
+  if(isIOS&&rec){try{rec.stop()}catch{} return}
+  pause();return
+ }
  if(guide){emptyRuns=0;listen();return}
- if(auto){pause();return}
+ if(auto&&!isIOS){pause();return}
  auto=true;emptyRuns=0;listen()
 }
 $('guided').onclick=()=>{
@@ -419,10 +450,11 @@ $('guided').onclick=()=>{
  auto=false;guide=true;emptyRuns=0;acquireWakeLock();render()
  const c=turn(log)
  if(!c)return
- if(!voiceIntroDone&&log.length===0){
+ if(!voiceIntroDone&&log.length===0&&!isIOS){
   voiceIntroDone=true
   say(['voice_intro',c.q])
  }else{
+  voiceIntroDone=true
   say(c.q)
  }
 }
@@ -503,6 +535,8 @@ if(!R){
  $('voiceStart').disabled=true
  $('voiceStart').querySelector('b').textContent='Unavailable in this browser'
  $('notice').textContent='This browser does not support guided speaking. Choose Screen Prompts to continue.'
+}else if(isIOS){
+ $('voiceStart').querySelector('small').textContent='The Keeper speaks each question aloud. Tap to answer aloud on each turn — your answer sends automatically when you pause.'
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'&&guide)acquireWakeLock()

@@ -81,8 +81,6 @@ const voice=new Audio()
 voice.preload='auto'
 voice.volume=.87
 let epoch=0,delay
-const preloader=new Audio()
-preloader.preload='auto'
 
 export function primeAudio(){
  try{
@@ -94,10 +92,8 @@ export function primeAudio(){
  }catch{voice.muted=false}
 }
 
-export function preloadCue(part){
- const id=resolveCue(part)
- if(!id)return
- try{preloader.src='keeper/'+id+'.mp3'}catch{}
+export function preloadCue(){
+ // Single-element audio policy for iOS Safari audio-session stability
 }
 
 export function silence(){
