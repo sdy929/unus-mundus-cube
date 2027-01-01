@@ -79,10 +79,12 @@ import {topics,turn,clarify,interpret} from './conversation.mjs'
 import {narrate,silence,settle,primeAudio,preloadCue} from './narration.js'
 const $=id=>document.getElementById(id)
 const R=window.SpeechRecognition||window.webkitSpeechRecognition
+const isWebKit=(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg|OPR|Android/.test(navigator.userAgent))||/iPad|iPhone|iPod/.test(navigator.userAgent)
 const QUIET_MS=5500
 const INTERIM_QUIET_MS=6200
+const POST_AUDIO_MS=isWebKit?750:320
 const topicKeys={0:[],1:['base','touch','size','distance','material'],2:['ladder'],3:['horse'],4:['storm','mood'],5:['flowers','effect']}
-let log=[],auto=false,guide=false,rec=null,generation=0,excluded=[],info='',timer,emptyRuns=0,wakeLock=null,editingTopic=null,voiceIntroDone=false
+let log=[],auto=false,guide=false,rec=null,generation=0,excluded=[],info='',timer,endTimer=null,startWatchdog=null,emptyRuns=0,wakeLock=null,editingTopic=null,voiceIntroDone=false,micLive=false
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):''
 const status=t=>$('status').textContent=t
@@ -94,14 +96,31 @@ async function acquireWakeLock(){
 function releaseWakeLock(){
  if(wakeLock){try{wakeLock.release()}catch{} wakeLock=null}
 }
-
+async function resetMicHardware(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+  stream.getTracks().forEach(t=>t.stop())
+ }catch{}
+}
+function clearEnd(){clearTimeout(endTimer);endTimer=null}
+function clearWatchdog(){clearTimeout(startWatchdog);startWatchdog=null}
+function teardownRec(){
+ const old=rec;rec=null;micLive=false
+ if(old){
+  old.onstart=old.onaudiostart=old.onspeechstart=old.onspeechend=old.onresult=old.onerror=old.onend=null
+  try{old.abort()}catch{}
+  return true
+ }
+ return false
+}
 function halt(){
- generation++;clearTimeout(timer)
- const old=rec;rec=null
- if(old)try{old.abort()}catch{}
+ generation++;clearTimeout(timer);clearEnd();clearWatchdog()
+ const had=teardownRec()
  silence()
  document.body.classList.remove('live')
  $('mic').textContent='◉ Speak';$('reply').readOnly=false
+ return had
 }
 function pause(note='Voice paused. Your answer is still here.',spokenCue=null){
  const wasGuided=guide
@@ -189,15 +208,27 @@ function saveTopicEdit(topicIndex,newText){
 function submit(){
  const a=$('reply').value.trim(),c=turn(log)
  if(!a||!c){status('Take your time. You can say or type “skip”.');return}
- halt(); const help=clarify(a,c)
+ const hadRec=halt()
+ const g=generation
+ const help=clarify(a,c)
  $('reply').value='';info=help
  if(!help){log.push({...c,a});excluded=[]}
  render()
  if(guide){
-  if(turn(log))say([info,turn(log).q].filter(Boolean))
-  else say(['complete'],true)
- }else if(auto&&turn(log))listen()
- else if(turn(log)&&!help)$('reply').focus({preventScroll:true})
+  const nextParts=turn(log)?[info,turn(log).q].filter(Boolean):['complete']
+  const isLast=!turn(log)
+  // Give the browser's audio layer a brief beat to release the mic before playing the next prompt
+  if(hadRec){
+   status('Reading aloud…')
+   timer=setTimeout(()=>{if(g===generation)say(nextParts,isLast)},240)
+  }else{
+   say(nextParts,isLast)
+  }
+ }else if(auto&&turn(log)){
+  timer=setTimeout(()=>{if(g===generation)listen()},hadRec?450:120)
+ }else if(turn(log)&&!help){
+  $('reply').focus({preventScroll:true})
+ }
 }
 function rewind(i){
  if(i<0||!log[i])return
@@ -210,7 +241,9 @@ function say(line,last=false){
  narrate(Array.isArray(line)?line:[line],()=>{
   if(g!==generation)return
   if(last){pause('');return}
-  emptyRuns=0;timer=setTimeout(()=>{if(g===generation)listen()},180)
+  emptyRuns=0
+  status('Activating microphone…')
+  timer=setTimeout(()=>{if(g===generation)listen()},POST_AUDIO_MS)
  },()=>pause('Audio unavailable. Continue by typing or use Speak.'))
 }
 // Deduplicate overlapping phrases sometimes emitted by Android Chrome Web Speech API
@@ -229,32 +262,51 @@ function joinPhrases(results){
 function listen(){
  halt()
  const g=generation
- let endTimer,session=0,lastHeardText=''
+ let session=0,lastHeardText='',startRetries=0
  const current=()=>generation===g
- function clearEnd(){clearTimeout(endTimer);endTimer=null}
  function queueEnd(ms=QUIET_MS){
   clearEnd()
   if(!$('reply').value.trim())return
-  status('Listening · Keep speaking, or pause for ~5 seconds to send.')
+  status('● Listening · Keep speaking, or pause for ~5 seconds to send.')
   endTimer=setTimeout(()=>{
    if(current()&&$('reply').value.trim())submit()
   },ms)
  }
+ function offerTapToSpeak(msg){
+  clearWatchdog();teardownRec()
+  document.body.classList.remove('live')
+  $('reply').readOnly=false
+  $('mic').hidden=false;$('mic').disabled=!R;$('mic').textContent='◉ Tap to speak'
+  status(msg||'Microphone didn’t activate automatically. Tap “Tap to speak” to answer aloud, or type below.')
+ }
  function capture(){
   if(!current())return
+  clearWatchdog();teardownRec()
   const id=++session,valid=()=>current()&&session===id
   const base=$('reply').value.trim()
-  let heard=false,error=''
+  let heard=false,started=false,error=''
   try{
    const r=rec=new R()
-   r.lang='en-US';r.continuous=true;r.interimResults=true
-   $('reply').readOnly=true
-   $('mic').textContent='Pause mic';document.body.classList.add('live')
-   if(!endTimer)status('Listening · Take your time. Pause for ~5 seconds after speaking to send.')
-   r.onspeechstart=()=>{if(valid()){clearEnd();status('Listening…')}}
+   r.lang='en-US'
+   // On Safari/iOS WebKit, continuous=false avoids audio-session lockups across turns; onend restarts cleanly.
+   r.continuous=!isWebKit
+   r.interimResults=true
+   status('Activating microphone…')
+   const markLive=()=>{
+    if(!valid()||started)return
+    started=true;micLive=true;startRetries=0;clearWatchdog()
+    $('reply').readOnly=true
+    $('mic').hidden=guide;$('mic').textContent='Pause mic'
+    document.body.classList.add('live')
+    if(!endTimer)status('● Listening · Take your time. Pause for ~5 seconds after speaking to send.')
+   }
+   r.onstart=markLive
+   r.onaudiostart=markLive
+   r.onspeechstart=()=>{if(valid()){markLive();clearEnd();status('● Listening…')}}
    r.onspeechend=()=>{if(valid()&&$('reply').value.trim()&&!endTimer)queueEnd(QUIET_MS)}
    r.onresult=e=>{
     if(!valid())return
+    markLive()
     const results=Array.from(e.results)
     const phrases=joinPhrases(results)
     const text=phrases.join(' ').trim()
@@ -266,7 +318,7 @@ function listen(){
     $('reply').value=value
     const allFinal=results.every(x=>x.isFinal)
     if(!allFinal){
-     status('Listening…')
+     status('● Listening…')
      // Fallback timer for iOS Safari where isFinal may stay false
      if(changed)queueEnd(INTERIM_QUIET_MS)
      return
@@ -290,30 +342,76 @@ function listen(){
    }
    r.onerror=e=>{
     if(!valid())return
+    clearWatchdog()
     error=e.error
+    if(error==='aborted'&&!started&&startRetries<2){
+     // Audio session handoff collision — reset mic hardware and retry cleanly
+     startRetries++
+     teardownRec()
+     resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,450)})
+     return
+    }
+    if(error==='service-not-allowed'||error==='not-allowed'){
+     clearEnd()
+     offerTapToSpeak('Browser paused automatic mic activation. Tap “Tap to speak” to answer aloud, or type below.')
+     return
+    }
     if(error!=='no-speech'&&error!=='aborted'){
      clearEnd()
-     pause(error==='not-allowed'?'Allow microphone access to use voice, or type to continue.':'Voice interrupted. Your answer is saved. Resume or type to continue.','mic_error')
+     pause('Voice interrupted. Your answer is saved. Resume or type to continue.','mic_error')
     }
    }
    r.onend=()=>{
     if(!valid())return
-    rec=null;session++
+    clearWatchdog()
+    rec=null;micLive=false;session++
+    document.body.classList.remove('live')
+    $('reply').readOnly=false
     if($('reply').value.trim()&&!endTimer)queueEnd(QUIET_MS)
+    if(!started&&!heard){
+     if(startRetries<2){
+      startRetries++
+      resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,500)})
+      return
+     }
+     offerTapToSpeak()
+     return
+    }
     if(!heard)emptyRuns++
     if(emptyRuns>=8){
      pause('Voice paused after extended silence. Resume or type when ready.','voice_paused')
      return
     }
-    timer=setTimeout(capture,350)
+    timer=setTimeout(capture,isWebKit?450:350)
    }
+   // Watchdog: if onstart never fires (silent WebKit audio-session lockup), reset mic hardware & retry
+   startWatchdog=setTimeout(()=>{
+    if(!valid()||started)return
+    teardownRec();session++
+    if(startRetries<2){
+     startRetries++
+     status('Reconnecting microphone…')
+     resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,450)})
+    }else{
+     offerTapToSpeak()
+    }
+   },2200)
    r.start()
-  }catch{pause('Voice unavailable. Type your answer to continue.','mic_error')}
+  }catch{
+   if(startRetries<2){
+    startRetries++
+    resetMicHardware().then(()=>{if(current())timer=setTimeout(capture,450)})
+   }else{
+    offerTapToSpeak()
+   }
+  }
  }
  capture()
 }
 $('mic').onclick=()=>{
- if(auto||guide){pause();return}
+ if(micLive){pause();return}
+ if(guide){emptyRuns=0;listen();return}
+ if(auto){pause();return}
  auto=true;emptyRuns=0;listen()
 }
 $('guided').onclick=()=>{
