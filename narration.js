@@ -1,5 +1,5 @@
-// Stable cue manifest for Unus Mundus · The Cube (v10)
-// Primary audio: keeper/<id>.mp3 (The Keeper). Fallback: guide/<legacy>.mp3 when present.
+// Stable cue manifest + shared Web Audio API playback for Unus Mundus · The Cube (v10)
+// Using a single shared AudioContext keeps iOS Safari PlayAndRecord audio sessions rock-solid across turns.
 export const cues={
  welcome:{legacy:0,text:'Welcome to Unus Mundus. Before we begin, take a moment to settle in.',screen:'Welcome. Take a moment to settle in.'},
  settle:{legacy:1,text:'Find a comfortable position. Allow your shoulders to soften. And when you’re ready, gently close your eyes.',screen:'Let your shoulders soften. If you like, gently close your eyes.'},
@@ -51,7 +51,6 @@ export const cues={
  mic_error:{legacy:null,text:'I lost access to your microphone. Your words are saved. Open your eyes when you’re ready to continue.'}
 }
 
-// Legacy lines export kept for compatibility
 export const lines=[
  cues.welcome.screen,cues.settle.screen,cues.prepare.screen,
  'Breathe in, slowly.','And gently, breathe out.','Breathe in.','Let it go.','Another breath in.','Slowly out.','Breathe in, gently.','And breathe out.','One last breath in.','And let it go.',
@@ -77,61 +76,114 @@ export function resolveCue(part){
  return textToCue.get(normKey(part))||null
 }
 
-const voice=new Audio()
-voice.preload='auto'
-voice.volume=.87
-let epoch=0,delay
+let audioCtx=null,outGain=null,activeSource=null,epoch=0,delay=null
+const bufferCache=new Map()
+const fallbackVoice=typeof Audio!=='undefined'?new Audio():null
+if(fallbackVoice){fallbackVoice.preload='auto';fallbackVoice.volume=.87}
 
-export function primeAudio(){
- try{
-  voice.src='keeper/welcome.mp3'
-  voice.muted=true
-  const p=voice.play()
-  if(p&&p.then)p.then(()=>{voice.pause();voice.currentTime=0;voice.muted=false}).catch(()=>{voice.muted=false})
-  else voice.muted=false
- }catch{voice.muted=false}
+export function getAudioContext(){
+ if(!audioCtx&&typeof window!=='undefined'){
+  const AC=window.AudioContext||window.webkitAudioContext
+  if(AC){
+   audioCtx=new AC()
+   outGain=audioCtx.createGain()
+   outGain.gain.value=0.92
+   outGain.connect(audioCtx.destination)
+  }
+ }
+ return audioCtx
 }
 
-export function preloadCue(){
- // Single-element audio policy for iOS Safari audio-session stability
+// Call synchronously inside a user tap to unlock Web Audio playback for the entire session on iOS Safari.
+export function primeAudio(){
+ try{
+  const ctx=getAudioContext()
+  if(ctx){
+   if(ctx.state==='suspended')ctx.resume().catch(()=>{})
+   const b=ctx.createBuffer(1,1,22050)
+   const s=ctx.createBufferSource()
+   s.buffer=b;s.connect(ctx.destination);s.start(0)
+  }
+ }catch{}
+}
+
+export function preloadCue(part){
+ const id=resolveCue(part)
+ if(!id||bufferCache.has(id))return
+ loadBuffer(id).catch(()=>{})
+}
+
+async function loadBuffer(id){
+ if(bufferCache.has(id))return bufferCache.get(id)
+ const ctx=getAudioContext()
+ if(!ctx)throw new Error('No AudioContext')
+ const url='keeper/'+id+'.mp3'
+ const res=await fetch(url)
+ if(!res.ok)throw new Error('HTTP '+res.status)
+ const arr=await res.arrayBuffer()
+ // Compatibility with older Safari callback form of decodeAudioData
+ const decoded=await new Promise((resolve,reject)=>{
+  const p=ctx.decodeAudioData(arr.slice(0),resolve,reject)
+  if(p&&typeof p.then==='function')p.then(resolve,reject)
+ })
+ bufferCache.set(id,decoded)
+ return decoded
 }
 
 export function silence(){
  epoch++
  clearTimeout(delay)
- voice.onended=voice.onerror=null
- voice.pause()
+ if(activeSource){
+  try{activeSource.onended=null;activeSource.stop(0);activeSource.disconnect()}catch{}
+  activeSource=null
+ }
+ if(fallbackVoice){
+  fallbackVoice.onended=fallbackVoice.onerror=null
+  try{fallbackVoice.pause()}catch{}
+ }
 }
 
-// Reuse the same audio element for the entire session, starting on a user gesture.
 export function narrate(parts,done=()=>{},fail=()=>{}){
  silence()
  const key=epoch
  const list=(Array.isArray(parts)?parts:[parts]).filter(Boolean)
- function play(i){
+ const ctx=getAudioContext()
+
+ async function play(i){
   if(key!==epoch)return
   if(i>=list.length){done();return}
   const id=resolveCue(list[i])
   if(!id){fail();return}
-  const entry=cues[id]
-  let triedFallback=false
-  const onFail=()=>{
-   if(key!==epoch)return
-   if(!triedFallback&&entry.legacy!==null&&entry.legacy!==undefined){
-    triedFallback=true
-    voice.src='guide/'+entry.legacy+'.mp3'
-    voice.play().catch(()=>{if(key===epoch){silence();fail()}})
+
+  if(ctx){
+   try{
+    if(ctx.state==='suspended')await ctx.resume()
+    const buf=await loadBuffer(id)
+    if(key!==epoch)return
+    const src=ctx.createBufferSource()
+    src.buffer=buf
+    src.connect(outGain)
+    activeSource=src
+    src.onended=()=>{
+     if(activeSource===src)activeSource=null
+     if(key!==epoch)return
+     delay=setTimeout(()=>play(i+1),i===list.length-1?220:850)
+    }
+    src.start(0)
     return
-   }
-   silence();fail()
+   }catch{}
   }
-  voice.onended=()=>{
+
+  // Fallback to HTMLAudioElement if Web Audio unavailable
+  if(!fallbackVoice){fail();return}
+  const onFail=()=>{if(key===epoch){silence();fail()}}
+  fallbackVoice.onended=()=>{
    if(key!==epoch)return
-   delay=setTimeout(()=>play(i+1),i===list.length-1?240:900)
+   delay=setTimeout(()=>play(i+1),i===list.length-1?220:850)
   }
-  voice.onerror=onFail
-  voice.src='keeper/'+id+'.mp3'
-  voice.play().catch(onFail)
+  fallbackVoice.onerror=onFail
+  fallbackVoice.src='keeper/'+id+'.mp3'
+  fallbackVoice.play().catch(onFail)
  }
  play(0)
 }
@@ -144,6 +196,7 @@ export function settle(spoken,begin){
  window.scrollTo(0,0)
  cue.focus({preventScroll:true})
  const stepCues=['welcome','settle','prepare','in','out','in','out','in','out','in','out','in','out',null]
+ if(spoken){preloadCue('settle');preloadCue('prepare');preloadCue('in');preloadCue('out')}
  function cancel(){clearTimeout(clock);silence()}
  function finish(){
   if(finished)return
@@ -159,7 +212,7 @@ export function settle(spoken,begin){
   cue.textContent=cycle?(inhale?'Breathe in':'Breathe out'):(spoken&&step<3?cues[stepCues[step]].text:lines[step])
   orb.style.transitionDuration=duration+'ms'
   orb.classList.toggle('full',cycle&&inhale)
-  if(step===12)preloadCue('voice_intro')
+  if(step===12){preloadCue('voice_intro');preloadCue('desert')}
   let elapsed=false,ended=!spoken
   function advance(){if(elapsed&&ended&&!finished&&!paused){step++;show()}}
   if(cycle||!spoken||step===13)clock=setTimeout(()=>{elapsed=true;advance()},duration)

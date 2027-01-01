@@ -113,5 +113,3 @@ nav button{text-shadow:0 1px 4px black;background:#05040766}
 .recap-item textarea:focus{border-color:var(--gold)}
 .feedback{margin-top:26px;padding:16px 18px;border:1px solid #edd5a733;border-radius:16px;background:#121318b3;text-align:left;font-size:14px;color:#d2c9ba}
 .feedback p{margin:0}
-#mic.ready-tap{flex:1 1 auto;background:linear-gradient(115deg,#d7b176,#f8e6be 55%,#dab57a);color:#271e14;border-color:#f8e6be;font-weight:650;padding:14px 22px;box-shadow:0 0 28px #dfad5238}
-#mic.ready-tap:hover,#mic.ready-tap:focus-visible{background:#ffeac2}
