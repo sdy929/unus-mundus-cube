@@ -48,7 +48,16 @@ export const cues={
  help_open:{legacy:53,text:'Use your own words. A small detail is enough, and you can say “skip” if you’re unsure.'},
  help_close:{legacy:54,text:'This is a chance to add anything we missed. If you’re finished, just say no.'},
  voice_paused:{legacy:null,text:'I’ve paused listening. Open your eyes whenever you’re ready to resume or type.'},
- mic_error:{legacy:null,text:'I lost access to your microphone. Your words are saved. Open your eyes when you’re ready to continue.'}
+ mic_error:{legacy:null,text:'I lost access to your microphone. Your words are saved. Open your eyes when you’re ready to continue.'},
+ cube_opacity:{legacy:null,text:'Can you see through the cube, or is it translucent or opaque?'},
+ ladder_material:{legacy:null,text:'What is the ladder made of?'},
+ ladder_rungs:{legacy:null,text:'About how many rungs does the ladder have?'},
+ horse_look:{legacy:null,text:'What kind of horse is it, and what color?'},
+ horse_trappings:{legacy:null,text:'Does the horse have any trappings or gear on it, or is it bare?'},
+ horse_where:{legacy:null,text:'Where is the horse in relation to the cube, and to you?'},
+ storm_affect:{legacy:null,text:'Is the storm affecting anything else in your desert?'},
+ flowers_kind:{legacy:null,text:'What kind of flowers are they, and what color?'},
+ flowers_count:{legacy:null,text:'About how many flowers do you see?'}
 }
 
 export const lines=[

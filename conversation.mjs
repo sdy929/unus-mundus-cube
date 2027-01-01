@@ -9,8 +9,8 @@ const start=[
 'Finally, picture flowers in your desert. What do you see?'
 ]
 export const closing=topic=>'Is there anything else that you think is important to tell me about your '+topic+'?'
-// Cap discretionary follow-ups per section (2 desert, 2 cube, 1 each for the rest -> 12 to 20 total turns).
-const maxFollowUps=[2,2,1,1,1,1]
+// Desert stays light (max 2 probes); Cube/Ladder/Horse/Storm/Flowers ask every missing diagnostic detail needed for book analysis.
+const maxFollowUps=[2,6,3,3,3,4]
 const probes=[
 [
 ['ground',/sand|dune|rock|stone|ground|clay|dust|gravel|flat|mountain|hill|crack|canyon|salt|boulder|pebble|wash|bank|earth|dirt|soil/,'What’s the ground like?'],
@@ -25,25 +25,31 @@ const probes=[
 [
 ['base',/float|hover|suspend|on (the |a |an )?(ground|sand|dune|hill|pedestal|column|point|corner|edge|bank|opposite bank|surface|floor|earth|rock)|buried|hollow|pyramid|hole|resting|sitting|sits|in the air|touching|level with/,'Where is the cube in relation to the ground?'],
 ['touch',/corner|single point|on a point|edge|flat|face down|bottom face|base|float|hover|suspend|pyramid|hole|hollow|in the air|buried/,'What part of it, if any, touches the surface beneath it?'],
-['material',/glass|wood|metal|steel|stone|rock|crystal|water|ice|light|made of|plastic|marble|concrete|sandstone|gold|silver|iron|mirror|brick|clay|obsidian|bronze|copper/,'What does it seem to be made of?'],
 ['size',/size|large|huge|big|tiny|small|tall|feet|foot|meter|metre|inch|hand|high|gigantic|massive|palm|shed|house|building|car|room|box|mountain|enormous|little/,'How big would it be if you stood beside it?'],
+['material',/glass|wood|metal|steel|stone|rock|crystal|water|ice|light|made of|plastic|marble|concrete|sandstone|gold|silver|iron|mirror|brick|clay|obsidian|bronze|copper/,'What does it seem to be made of?'],
+['opacity',/transparent|translucent|opaque|solid|clear|see.?through|see into|see inside|frosted|cloudy|milky|mirrored|reflective|can't see through|cannot see through|not see through/,'Can you see through the cube, or is it translucent or opaque?'],
 ['distance',/far|near|close|distance|away|reach|beside|next to me|in front of me|horizon|across|opposite|here|right here|steps|paces|yards/,'How far is it from you?']
 ],
 [
 ['ladder',/cube|box|near|beside|far|away|against|lying|laid|inside|next to|leans|leaning|ground|flat|standing|propped|resting|tree/,'Where is it in relation to your cube?'],
-['build',/wood|metal|rope|steel|rung|paint|alumin|iron|broken|sturdy|flimsy|old|new|tall|short|made of|weathered|worn/,'How would you describe the ladder itself?']
+['material',/wood|wooden|metal|rope|steel|alumin|iron|bamboo|plastic|brass|copper|gold|stone|glass|made of/,'What is the ladder made of?'],
+['rungs',/\brungs?\b|\bsteps?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|fifteen|twenty|thirty|fifty|hundred|\d+)\s+(?:rungs?|steps?)\b|a few rungs|many rungs|lots of rungs|endless rungs/,'About how many rungs does the ladder have?']
 ],
 [
-['horse',/cube|box|ladder|far|near|next|beside|away|distance|close|side|toward|behind|front|shoulder|bend|here|graz|shelter|tied|running|walking|standing|gallop/,'Where is the horse in the scene?'],
-['nature',/calm|wild|peace|nervous|gentle|happy|afraid|free|strong|tired|quiet|playful|scared|relaxed|waiting|patient|sad|hurt|dying|curious|watch/,'What do you sense about the horse?']
+['look',/\b(?:white|black|brown|chestnut|bay|grey|gray|palomino|dappled|spotted|pinto|roan|golden|red|tan|cream|dark|light)\b|\b(?:stallion|mare|mustang|arabian|thoroughbred|clydesdale|pony|foal|colt|workhorse|draft|wild horse|racehorse|quarter horse|appaloosa|friesian|paint)\b/,'What kind of horse is it, and what color?'],
+['trappings',/saddle|bridle|reins|halter|harness|blanket|stirrup|bit\b|rope|tied|tether|lead|gear|trappings|bareback|naked|nothing on|no saddle|without a saddle|unsaddled|unbridled|wild and free/,'Does the horse have any trappings or gear on it, or is it bare?'],
+['where',/(?:cube|box|ladder|near me|beside me|next to me|at my shoulder|close to me|in front of me|behind me|far from me|far away|distance|horizon|beside it|next to it|under it|around it)/,'Where is the horse in relation to the cube, and to you?']
 ],
 [
 ['storm',/near|far|approach|coming|closer|horizon|overhead|above|distance|away|passing|here|moving|inside|around|upstream|distant|rolling/,'Where is the storm in relation to you?'],
-['mood',/feel|welcome|scared|fright|afraid|anxi|threat|excited|calm|happy|love|indifferent|unbothered|refresh|relief|relieved|peace|uneasy|dread|ominous|worried/,'How do you feel about the storm?']
+['mood',/feel|welcome|scared|fright|afraid|anxi|threat|excited|calm|happy|love|indifferent|unbothered|refresh|relief|relieved|peace|uneasy|dread|ominous|worried/,'How do you feel about the storm?'],
+['affect',/affect|cube|box|ladder|horse|sand|dune|ground|blow|knock|move|shift|wet|soak|wash|shelter|nothing|unaffected|unchanged|leaves? (?:it|them) alone|doesn't touch/,'Is the storm affecting anything else in your desert?']
 ],
 [
-['effect',/bloom|bend|sway|damage|unaffected|unchanged|wilt|thriv|destroy|wash|storm|weather|rain|water|wind|open up|sprout|survive|flatten/,'What happens to them in the weather you described?'],
-['flowers',/cube|box|horse|ladder|garden|field|everywhere|scattered|around|beside|near|far|dune|sand|ground|inside|under|bank|wash|crack|edge|patch|cluster/,'Where are the flowers growing?']
+['kind',/\b(?:rose|roses|sunflower|daisy|daisies|lily|lilies|tulip|wildflower|cactus|poppy|poppies|orchid|lavender|violet|marigold|lotus|dandelion|iris|peony|hibiscus|bluebonnet|buttercup|jasmine)\b|\b(?:red|yellow|blue|purple|pink|white|orange|violet|gold|golden|crimson|magenta|colorful|multicolor)\b/,'What kind of flowers are they, and what color?'],
+['count',/\b(?:one|single|a single|two|three|four|five|six|seven|eight|nine|ten|dozen|few|couple|handful|cluster|patch|bunch|field|garden|hundreds|thousands|millions|many|lots|everywhere|carpet|endless|\d+)\b/,'About how many flowers do you see?'],
+['flowers',/cube|box|horse|ladder|garden|field|everywhere|scattered|around|beside|near|far|dune|sand|ground|inside|under|bank|wash|crack|edge|patch|cluster/,'Where are the flowers growing?'],
+['effect',/bloom|bend|sway|damage|unaffected|unchanged|wilt|thriv|destroy|wash|storm|weather|rain|water|wind|open up|sprout|survive|flatten/,'What happens to them in the weather you described?']
 ]
 ]
 const norm=t=>String(t||'').toLowerCase().replaceAll('’',"'").replaceAll('“','"').replaceAll('”','"').trim()
@@ -138,13 +144,13 @@ export function interpret(log,excluded=[]){
   /far away|far off|in the distance|horizon|\bdistant\b|miles away/
  ])
 
- // Cube material (separate clear glass from frosted/opaque glass)
- const matSrc=detail(1,'material')||b
- const opaqueGlass=/frosted|opaque|milky|cloudy|tinted|smoked|foggy|mirrored|stained|blurry|murky/.test(matSrc)||/(?:can't|cannot|not|hardly|barely|impossible to)\s+(?:see through|transparent|clear)/.test(matSrc)
+ // Cube material (separate clear glass from frosted/opaque glass, honoring explicit opacity answer too)
+ const matSrc=[detail(1,'material'),detail(1,'opacity'),b].filter(Boolean).join(' ')
+ const opaqueGlass=/frosted|opaque|translucent|milky|cloudy|tinted|smoked|foggy|mirrored|stained|blurry|murky|\bsolid\b/.test(matSrc)||/(?:can't|cannot|not|hardly|barely|impossible to)\s+(?:see through|transparent|clear)/.test(matSrc)
  if(hasPositive(matSrc,/\bglass\b/)){
   s.material=opaqueGlass?7:0
  }else{
-  s.material=matchPositive(matSrc,[null,/stone|marble|granite|sandstone|concrete|rock|obsidian/,/\bice\b/,/metal|steel|iron|silver|alumin|gold|bronze|copper/,/\bwood\b|wooden/,/\bwater\b/,/made of (?:light|air)/])
+  s.material=matchPositive(detail(1,'material')||b,[null,/stone|marble|granite|sandstone|concrete|rock|obsidian/,/\bice\b/,/metal|steel|iron|silver|alumin|gold|bronze|copper/,/\bwood\b|wooden/,/\bwater\b/,/made of (?:light|air)/])
  }
 
  // Ladder (require explicit connection to cube/box; do not connect when leaning against another object or far away)
