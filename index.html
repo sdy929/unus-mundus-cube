@@ -4,7 +4,7 @@
 </style><link rel="stylesheet" href="design.css">
 <div class="temple" aria-hidden="true"></div><canvas id="cosmos" aria-hidden="true"></canvas>
 <nav><button id="about">About</button><strong class="brand">UNUS MUNDUS</strong><button id="sound" aria-pressed="false"><svg width="22" height="20" viewBox="0 0 22 20" stroke="currentColor" aria-hidden="true"><path d="M1 8v4m5-7v10M11 1v18m5-14v10m5-7v4"/></svg><span>Sound off</span></button></nav>
-<dialog id="details"><button id="close" aria-label="Close">×</button><h2>About Unus Mundus</h2><p>Unus Mundus is a collection of guided experiences for self-discovery. The first, The Cube, is a conversation with your imagination. You’ll build a scene in your mind, one question at a time. At the end, you’ll receive reflections drawn from your own descriptions.</p><p>Find a quiet place. Speak or type, pause whenever you like, and trust the first details that come to you. There’s no score and no right answer.</p><p>Your conversation lives only in this tab until you restart or reload. Nothing is saved to a database. Guided speaking sends spoken audio to ElevenLabs for transcription; Screen Prompts stays entirely in your browser. This is a reflection exercise, not a psychological assessment.</p></dialog>
+<dialog id="details"><button id="close" aria-label="Close">×</button><h2>About Unus Mundus</h2><p>Unus Mundus is a collection of guided experiences for self-discovery. The first, The Cube, is a conversation with your imagination. You’ll build a scene in your mind, one question at a time. At the end, you’ll receive reflections drawn from your own descriptions.</p><p>Find a quiet place. Speak or type, pause whenever you like, and trust the first details that come to you. There’s no score and no right answer.</p><p>Your conversation lives only in this tab until you restart or reload, and Unus Mundus never saves it to a database. To craft your reflection, your scene descriptions are processed ephemerally by Anthropic Claude; Guided Speaking also sends spoken audio to ElevenLabs for transcription. This is a reflection exercise, not a psychological assessment.</p></dialog>
 <section id="gate">
 <svg id="portal" viewBox="-250 -220 500 440" fill="none" stroke="#dfb777" aria-hidden="true">
 <defs>
@@ -43,7 +43,7 @@
 </button>
 </div>
 <p id="voiceNote" class="alert" role="alert" hidden></p>
-<small id="notice">Both paths begin with five optional breaths. Guided speaking requests microphone access once up front and sends spoken answers to ElevenLabs for transcription (nothing is stored). Screen Prompts stays 100% in your browser.</small>
+<small id="notice">Both paths begin with five optional breaths. Unus Mundus never saves your session to a database. Scene descriptions are processed ephemerally by Anthropic Claude to craft your reflection; Guided Speaking also uses ElevenLabs for voice transcription.</small>
 <button class="link" id="returnGate">Back to the entrance</button>
 </section>
 <section id="settle" hidden aria-label="Five guided breaths">
@@ -73,21 +73,28 @@
 <section id="result" hidden></section>
 <details id="history" hidden><summary>Review your conversation</summary><div id="past"></div></details>
 </main>
-<footer><span>A reflection exercise · Take your time</span><span>Nothing is saved on a server.</span></footer></div><script type="module" src="gate.js"></script>
+<footer><span>A reflection exercise · Take your time</span><span>Never saved to a database.</span></footer></div><script type="module" src="gate.js"></script>
 <script type="module">
-import {topics,turn,clarify,interpret} from './conversation.mjs'
+import {topics,turn,clarify} from './conversation.mjs'
+import {createSession,appendTurn,rewindTo,editTopic,rejectClaim,retireTerms,restoreRejections,startExploration,skipExploration,pushExplorationPrompt,recordExplorationReply,setExplorationClosing,evaluateSession} from './session.mjs'
+import {generateLocalExplorationTurn,generateLocalExplorationClosing,isRejectionReply,extractConceptTermsFromPrompt} from './explore.mjs'
+import {checkCrisis} from './safety.mjs'
 import {narrate,silence,settle,primeAudio,preloadCue,getAudioContext} from './narration.js'
 const $=id=>document.getElementById(id)
 const CAN_VOICE=Boolean(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&typeof window.MediaRecorder!=='undefined')
-const TRANSCRIBE_URL=location.hostname.endsWith('github.io')?'https://unus-mundus-cube.vercel.app/api/transcribe':'/api/transcribe'
+const IS_SAME_ORIGIN_API=location.hostname==='localhost'||location.hostname==='127.0.0.1'||location.hostname.endsWith('.vercel.app')
+const API_BASE=IS_SAME_ORIGIN_API?'':'https://unus-mundus-cube.vercel.app'
+const TRANSCRIBE_URL=API_BASE+'/api/transcribe'
+const REFLECT_URL=API_BASE+'/api/reflect'
+const EXPLORE_URL=API_BASE+'/api/explore'
 const SILENCE_SUBMIT_MS=2800
 const POST_AUDIO_MS=350
 const IDLE_ROLLOVER_MS=24000
 const MAX_SILENT_TURN_MS=90000
 const MAX_SPEECH_MS=55000
-const topicKeys={0:[],1:['base','touch','size','distance','material'],2:['ladder'],3:['horse'],4:['storm','mood'],5:['flowers','effect']}
 
-let log=[],auto=false,guide=false,generation=0,excluded=[],info='',timer=null,wakeLock=null,editingTopic=null,voiceIntroDone=false
+let session=createSession(),stage='discovery',crisisNotice=null,aiResult=null,aiRequestSeq=0,exploreBusy=false,exploreSeq=0
+let auto=false,guide=false,generation=0,info='',timer=null,wakeLock=null,editingTopic=null,voiceIntroDone=false
 let micStream=null,micSource=null,analyser=null,activeRecorder=null,vadInterval=null,isRecordingSpeech=false
 
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -169,10 +176,23 @@ function pause(note='Voice paused. Your answer is still here.',spokenCue=null){
 }
 
 function render(){
+ if(stage==='crisis'&&crisisNotice){
+  $('talk').hidden=true;$('result').hidden=false
+  $('topic').textContent='Pause'
+  $('question').textContent=crisisNotice.title
+  $('extra').textContent=''
+  $('history').hidden=true
+  closeMic();releaseWakeLock()
+  renderCrisis()
+  window.scrollTo(0,0)
+  return
+ }
+ const log=session.utterances
  const c=turn(log)
+ if(!c&&stage==='discovery')stage='recap'
  $('talk').hidden=!c;$('result').hidden=!!c
- $('topic').textContent=c?`${c.n+1} of ${topics.length} · Your ${topics[c.n]}`:'Your reflection'
- $('question').textContent=c?c.q:'The scene you imagined'
+ $('topic').textContent=c?`${c.n+1} of ${topics.length} · Your ${topics[c.n]}`:(stage==='recap'?'Checking the scene':'Your reflection')
+ $('question').textContent=c?c.q:(stage==='recap'?'Does this match what you pictured?':'The scene you imagined')
  $('extra').textContent=info
  $('history').hidden=!log.length
  $('past').innerHTML=log.map((r,i)=>'<div class="history"><button data-rewind="'+i+'">Revisit</button><small>'+esc(r.q)+'</small><p>'+esc(r.a)+'</p></div>').join('')
@@ -186,85 +206,411 @@ function render(){
  window.scrollTo(0,0)
 }
 
+function renderCrisis(){
+ const list=(crisisNotice.resources||[]).map(r=>`<p><b>${esc(r.label)}</b><br>${esc(r.detail)}</p>`).join('')
+ $('result').innerHTML=
+  `<article><p>${esc(crisisNotice.copy)}</p>${list}<div class="bar"><button id="returnEntrance" class="primary">Return to entrance</button></div></article>`
+}
+
 function buildPlainSummary(r){
- const out=['UNUS MUNDUS · THE CUBE','','YOUR SCENE']
+ const out=['UNUS MUNDUS · THE CUBE','']
+ const arch=activeArchetype(r)
+ if(arch){
+  out.push(`YOUR CUBE: ${arch.name}${arch.subtype?' · '+arch.subtype:''}`)
+  if(arch.reason)out.push(arch.reason)
+  out.push('')
+ }
+ out.push('YOUR SCENE')
  topics.forEach((t,i)=>out.push(`${cap(t)}: ${r.sceneText[i]||'(left open)'}`))
+ if(r.associations&&r.associations.length){
+  out.push('','YOUR OWN MEANINGS')
+  r.associations.forEach(a=>out.push(`— ${a.text}`))
+ }
  out.push('','REFLECTIONS')
- r.selected.forEach(c=>out.push(`\n— ${c.title}\n${c.copy}\nQuestion: ${c.question}`))
+ activeCards(r).forEach(c=>out.push(`\n— ${c.title}\n${c.copy}\nQuestion: ${c.question}`))
+ if(aiResult&&aiResult.wholePicture&&aiResult.wholePicture.copy){
+  out.push('',(aiResult.wholePicture.title||'THE WHOLE PICTURE').toUpperCase(),aiResult.wholePicture.copy)
+  if(aiResult.wholePicture.question)out.push(`Question: ${aiResult.wholePicture.question}`)
+ }
+ if(r.exploration&&r.exploration.closing&&r.exploration.closing.copy){
+  const cl=r.exploration.closing
+  out.push('',(cl.title||'CLOSING REFLECTION').toUpperCase(),cl.copy)
+  if(cl.question)out.push(`Question: ${cl.question}`)
+  if(cl.mirrorNote)out.push(cl.mirrorNote)
+ }
  return out.join('\n')
 }
 
-function finish(){
- const r=interpret(log,excluded)
- const cardsHtml=r.selected.map((c,i)=>{
-  const quoteBits=(c.quotes||[]).map(([t,q])=>`<p class="quote-ref"><b>Your ${esc(t)}:</b> “${esc(q)}”</p>`).join('')
-  const evBits=c.evidence.length?`<small>${esc(c.evidence.map(x=>x[1]).join(' · '))} · ${esc(c.pages)}</small>`:`<small>${esc(c.pages)}</small>`
-  const dismissBtn=c.fallback?'':`<button data-dismiss="${i}">That doesn’t fit</button>`
-  return `<article><h2>${esc(c.title)}</h2><p>${esc(c.copy)}</p><blockquote>${esc(c.question)}</blockquote><details><summary>What inspired this?</summary>${quoteBits}${evBits}</details>${dismissBtn}</article>`
- }).join('')
+function activeArchetype(localR){
+ return (aiResult&&aiResult.archetype)||localR.archetype||null
+}
 
- const recapHtml=topics.map((t,i)=>{
+function activeCards(localR){
+ if(aiResult&&Array.isArray(aiResult.selected)){
+  const remaining=aiResult.selected.filter(c=>!session.rejectedClaims.has(c.id)&&!session.rejectedThemes.has(c.theme))
+  if(remaining.length)return remaining
+ }
+ return localR.selected
+}
+
+async function fetchReflection(){
+ const localR=evaluateSession(session)
+ if(localR.crisis&&localR.crisis.triggered){
+  crisisNotice=localR.crisis;stage='crisis';render();return
+ }
+ const seq=++aiRequestSeq
+ stage='loading'
+ aiResult=null
+ finish()
+ const ctrl=typeof AbortController!=='undefined'?new AbortController():null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),28000):null
+ try{
+  const res=await fetch(REFLECT_URL,{
+   method:'POST',
+   signal:ctrl?ctrl.signal:undefined,
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    sceneText:localR.sceneText,
+    rejectedClaims:localR.rejectedClaims,
+    rejectedThemes:localR.rejectedThemes,
+    associations:localR.associations
+   })
+  })
+  if(seq!==aiRequestSeq)return
+  if(res.ok){
+   const data=await res.json()
+   if(seq!==aiRequestSeq)return
+   if(data&&data.mode==='crisis'&&data.crisis){
+    crisisNotice=data.crisis;stage='crisis';render();return
+   }
+   if(data&&data.ok&&data.mode==='ai'&&Array.isArray(data.selected)&&data.selected.length){
+    aiResult=data
+   }
+  }
+ }catch{
+  // Silent fallback to local reflection
+ }finally{
+  if(timerId)clearTimeout(timerId)
+ }
+ if(seq!==aiRequestSeq)return
+ stage='reflection'
+ finish()
+ window.scrollTo(0,0)
+}
+
+function renderRecapItems(r){
+ return topics.map((t,i)=>{
   const txt=r.sceneText[i]||''
   if(editingTopic===i){
    return `<div class="recap-item editing"><div class="recap-head"><span class="label">${esc(cap(t))}</span></div><textarea id="editTopicBox" rows="3">${esc(txt)}</textarea><div class="bar"><button data-save-topic="${i}" class="primary">Save changes</button><button data-cancel-edit="1">Cancel</button></div></div>`
   }
   return `<div class="recap-item"><div class="recap-head"><span class="label">${esc(cap(t))}</span><button class="link" data-edit-topic="${i}">Edit</button></div><p>${txt?esc(txt):'<small>Left open</small>'}</p></div>`
  }).join('')
+}
+
+const TECHNIQUE_LABELS={
+ 'free-associate':'Detail by detail',
+ 'kinesthetic':'From inside your cube',
+ 'puns':'A word’s echo',
+ 'follow-participant':'Following your words'
+}
+
+function renderExplorationSection(r){
+ const exp=r.exploration
+ if(!exp)return ''
+ if(exp.completed&&exp.closing){
+  const cl=exp.closing
+  const notesHtml=exp.turns.filter(t=>t.reply).map(t=>
+   `<div class="explore-note"><small>${esc(t.prompt)}</small><p>${esc(t.reply)}</p></div>`
+  ).join('')
+  return `<article class="explore-closing"><div class="label">Closing reflection</div><h2>${esc(cl.title||'What belongs to one picture')}</h2><p>${esc(cl.copy)}</p><blockquote>${esc(cl.question)}</blockquote>${cl.mirrorNote?`<small>${esc(cl.mirrorNote)}</small>`:''}${notesHtml?`<details><summary>Your exploration notes</summary>${notesHtml}</details>`:''}</article>`
+ }
+ if(exp.active){
+  const turns=exp.turns||[]
+  const completedTurns=turns.slice(0,-1)
+  const currentTurn=turns[turns.length-1]
+  const pastHtml=completedTurns.map(t=>
+   `<div class="explore-past"><small class="explore-tag">${esc(TECHNIQUE_LABELS[t.technique]||'Exploration')}</small><p class="explore-guide">${esc(t.prompt)}</p><p class="explore-user">${esc(t.reply)}</p></div>`
+  ).join('')
+  const turnNum=Math.min(turns.length||1,exp.maxTurns||3)
+  const activeHtml=exploreBusy
+   ?`<p class="explore-loading">Listening to what you shared…</p>`
+   :currentTurn
+    ?`<small class="explore-tag">${esc(TECHNIQUE_LABELS[currentTurn.technique]||'Exploration')}</small><blockquote class="explore-prompt">${esc(currentTurn.prompt)}</blockquote><div class="explore-input"><div class="box"><textarea id="exploreReply" aria-label="Your response" placeholder="Share whatever comes to mind — or let the guide know if an idea doesn’t fit…" rows="3"></textarea><div class="bar"><button id="exploreReject" class="link">That doesn’t fit</button><div><button id="exploreWrap">Finish &amp; wrap up</button> <button id="exploreSend" class="primary">Send ↑</button></div></div></div></div>`
+    :''
+  return `<article class="explore-box"><div class="label">Explore your scene · Turn ${turnNum} of ${exp.maxTurns||3}</div>${pastHtml}${activeHtml}</article>`
+ }
+ if(exp.skipped){
+  return `<article class="explore-skipped"><small>Exploration skipped — your reflection is complete.</small> <button id="startExplore" class="link">Explore a detail</button></article>`
+ }
+ return `<article class="explore-invite"><div class="label">Go deeper · Optional</div><h2>Explore a detail together</h2><p>Take two or three quiet turns to see what a single image brings to mind, step inside your cube, or redirect anything that doesn’t fit. Skipping still leaves a complete reflection.</p><div class="bar"><button id="startExplore" class="primary">Explore your scene →</button><button id="skipExplore" class="link">Skip exploration</button></div></article>`
+}
+
+async function requestExploreTurn(userReply=''){
+ const r=evaluateSession(session)
+ if(userReply){
+  const crisis=checkCrisis(userReply)
+  if(crisis.triggered){
+   crisisNotice=crisis;stage='crisis';render();return
+  }
+ }
+ const seq=++exploreSeq
+ exploreBusy=true
+ startExploration(session)
+ finish()
+
+ const exp=session.exploration
+ const history=exp.turns.map(t=>({
+  technique:t.technique,
+  focusTopic:t.focusTopic,
+  focusConcept:t.focusConcept,
+  prompt:t.prompt,
+  reply:t.reply
+ }))
+
+ let nextTurn=null
+ const ctrl=typeof AbortController!=='undefined'?new AbortController():null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),24000):null
+ try{
+  const res=await fetch(EXPLORE_URL,{
+   method:'POST',
+   signal:ctrl?ctrl.signal:undefined,
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    action:'turn',
+    sceneText:r.sceneText,
+    archetype:activeArchetype(r),
+    cards:activeCards(r),
+    history,
+    userReply,
+    associations:r.associations,
+    rejectedClaims:r.rejectedClaims,
+    rejectedThemes:r.rejectedThemes,
+    rejectedTerms:r.rejectedTerms
+   })
+  })
+  if(seq!==exploreSeq)return
+  if(res.ok){
+   const data=await res.json()
+   if(seq!==exploreSeq)return
+   if(data&&data.mode==='crisis'&&data.crisis){
+    exploreBusy=false;crisisNotice=data.crisis;stage='crisis';render();return
+   }
+   if(data&&data.ok&&data.mode==='ai'&&data.turn&&data.turn.prompt){
+    nextTurn=data.turn
+   }
+  }
+ }catch{
+  // Silent fallback to local deterministic ta'wil turn
+ }finally{
+  if(timerId)clearTimeout(timerId)
+ }
+ if(seq!==exploreSeq)return
+
+ if(!nextTurn){
+  const freshR=evaluateSession(session)
+  nextTurn=generateLocalExplorationTurn({
+   evaluation:freshR,
+   activeCards:activeCards(freshR),
+   history:freshR.exploration.turns,
+   userReply,
+   rejectedTerms:freshR.rejectedTerms
+  })
+ }
+
+ pushExplorationPrompt(session,nextTurn)
+ exploreBusy=false
+ finish()
+ const box=$('exploreReply')
+ if(box)box.focus({preventScroll:true})
+}
+
+async function requestExploreClosing(){
+ const r=evaluateSession(session)
+ const seq=++exploreSeq
+ exploreBusy=true
+ finish()
+
+ const history=r.exploration.turns.map(t=>({
+  technique:t.technique,
+  focusTopic:t.focusTopic,
+  focusConcept:t.focusConcept,
+  prompt:t.prompt,
+  reply:t.reply
+ }))
+
+ let closing=null
+ const ctrl=typeof AbortController!=='undefined'?new AbortController():null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),24000):null
+ try{
+  const res=await fetch(EXPLORE_URL,{
+   method:'POST',
+   signal:ctrl?ctrl.signal:undefined,
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    action:'closing',
+    sceneText:r.sceneText,
+    archetype:activeArchetype(r),
+    cards:activeCards(r),
+    history,
+    associations:r.associations,
+    rejectedClaims:r.rejectedClaims,
+    rejectedThemes:r.rejectedThemes,
+    rejectedTerms:r.rejectedTerms
+   })
+  })
+  if(seq!==exploreSeq)return
+  if(res.ok){
+   const data=await res.json()
+   if(seq!==exploreSeq)return
+   if(data&&data.mode==='crisis'&&data.crisis){
+    exploreBusy=false;crisisNotice=data.crisis;stage='crisis';render();return
+   }
+   if(data&&data.ok&&data.mode==='ai'&&data.closing&&data.closing.copy){
+    closing=data.closing
+   }
+  }
+ }catch{
+  // Silent fallback to local closing reflection
+ }finally{
+  if(timerId)clearTimeout(timerId)
+ }
+ if(seq!==exploreSeq)return
+
+ if(!closing){
+  const freshR=evaluateSession(session)
+  closing=generateLocalExplorationClosing({
+   evaluation:freshR,
+   archetype:activeArchetype(freshR),
+   history:freshR.exploration.turns,
+   associations:freshR.associations,
+   rejectedTerms:freshR.rejectedTerms
+  })
+ }
+
+ setExplorationClosing(session,closing)
+ exploreBusy=false
+ finish()
+}
+
+function submitExploreReply(explicitReply=null){
+ if(exploreBusy)return
+ const box=$('exploreReply')
+ const text=String(explicitReply!==null?explicitReply:(box?box.value:'')).trim()
+ if(!text)return
+ const crisis=checkCrisis(text)
+ if(crisis.triggered){
+  crisisNotice=crisis;stage='crisis';render();return
+ }
+ const current=session.exploration.turns[session.exploration.turns.length-1]
+ let retired=[]
+ if(current&&isRejectionReply(text)){
+  retired=extractConceptTermsFromPrompt(current.prompt,current.focusConcept)
+  if(retired.length)retireTerms(session,retired)
+ }
+ recordExplorationReply(session,text,{retiredTerms:retired})
+ if(session.exploration.turns.length>=(session.exploration.maxTurns||3)){
+  requestExploreClosing()
+ }else{
+  requestExploreTurn(text)
+ }
+}
+
+function finish(){
+ const r=evaluateSession(session)
+ if(r.crisis&&r.crisis.triggered){
+  crisisNotice=r.crisis;stage='crisis';render();return
+ }
+
+ if(stage==='loading'){
+  $('topic').textContent='Preparing your reflection'
+  $('question').textContent='Listening to your scene…'
+  $('result').innerHTML=`<article><p>Taking in the details of your desert and how they connect.</p></article>`
+  return
+ }
+
+ if(stage==='recap'){
+  $('topic').textContent='Checking the scene'
+  $('question').textContent='Does this match what you pictured?'
+  $('result').innerHTML=
+   `<article class="recap"><div class="label">Your scene · edit any detail before reflecting</div><p class="recap-note">Check for anything misheard or changed. Editing one element updates only what depends on it while keeping the rest of your scene intact.</p>${renderRecapItems(r)}</article>`+
+   `<div class="bar"><button id="confirmRecap" class="primary">Continue to reflection →</button></div>`
+  return
+ }
+
+ $('topic').textContent='Your reflection'
+ $('question').textContent='The scene you imagined'
+ const arch=activeArchetype(r)
+ const archHtml=arch
+  ?`<article><div class="label">Your Cube${arch.subtype?' · '+esc(arch.subtype):''}</div><h2>${esc(arch.name)}</h2>${arch.reason?`<p>${esc(arch.reason)}</p>`:''}${arch.pages?`<small>Secrets of the Cube · pp. ${esc(arch.pages)}</small>`:''}</article>`
+  :''
+
+ const cards=activeCards(r)
+ const cardsHtml=cards.map((c,i)=>{
+  const quoteBits=(c.quotes||[]).map(([t,q])=>`<p class="quote-ref"><b>Your ${esc(t)}:</b> “${esc(q)}”</p>`).join('')
+  const sourceLabel=c.origin==='original-prompt'?c.pages:(c.pages?`Secrets of the Cube · pp. ${c.pages}`:'Your own scene')
+  const evBits=c.evidence&&c.evidence.length?`<small>${esc(c.evidence.map(x=>x[1]).join(' · '))} · ${esc(sourceLabel)}</small>`:`<small>${esc(sourceLabel)}</small>`
+  const dismissBtn=c.fallback?'':`<button data-dismiss="${i}">That doesn’t fit</button>`
+  return `<article><h2>${esc(c.title)}</h2><p>${esc(c.copy)}</p><blockquote>${esc(c.question)}</blockquote><details><summary>What inspired this?</summary>${quoteBits}${evBits}</details>${dismissBtn}</article>`
+ }).join('')
+
+ const wp=aiResult&&aiResult.wholePicture&&aiResult.wholePicture.copy?aiResult.wholePicture:null
+ const wpHtml=wp
+  ?`<article><div class="label">The whole picture</div><h2>${esc(wp.title||'How your scene holds together')}</h2><p>${esc(wp.copy)}</p>${wp.question?`<blockquote>${esc(wp.question)}</blockquote>`:''}</article>`
+  :''
+
+ const exploreHtml=renderExplorationSection(r)
 
  $('result').innerHTML=
+  archHtml+
   `<article><div class="label">Your desert</div><blockquote>${esc(r.desert||'You left the landscape open.')}</blockquote><p>Looking back at this place, what changed for you as the rest of the scene appeared?</p></article>`+
   cardsHtml+
-  `<article class="recap"><div class="label">Your scene · edit any detail</div><p class="recap-note">Correcting one part updates your reflections while keeping the rest of your scene intact.</p>${recapHtml}</article>`+
+  wpHtml+
+  exploreHtml+
   `<p>These are invitations to reflect. Your own meaning comes first.</p>`+
-  `<div class="bar"><button id="copyReflection">Copy reflection</button><button id="print">Print reflection</button>${excluded.length?'<button id="restore">Restore reflections</button>':''}</div>`+
-  `<div class="feedback"><p><b>Early prototype feedback</b> — Your session is never saved on a server. If you’re testing this build, let the creator know: (1) device &amp; mode used, (2) anything that broke immersion, (3) whether the reflection felt specific to your scene.</p></div>`
+  `<div class="bar"><button id="editScene">Edit your scene</button><button id="copyReflection">Copy reflection</button><button id="print">Print reflection</button>${r.hasRejections?'<button id="restore">Restore reflections</button>':''}</div>`+
+  `<div class="feedback"><p><b>Early prototype feedback</b> — Unus Mundus never saves your session to a database. If you’re testing this build, let the creator know: (1) device &amp; mode used, (2) anything that broke immersion, (3) whether the reflection felt specific to your scene.</p></div>`
 }
 
 function saveTopicEdit(topicIndex,newText){
- const cleaned=newText.trim()
- const updated=[]
- let replaced=false
- for(const entry of log){
-  if(entry.n!==topicIndex){updated.push(entry);continue}
-  if(!replaced){
-   replaced=true
-   updated.push({n:topicIndex,k:'open',q:entry.q,a:cleaned||'skip'})
-   updated.push({n:topicIndex,k:'close',q:'Is there anything else that you think is important to tell me about your '+topics[topicIndex]+'?',a:'No.'})
-  }
- }
- if(!replaced){
-  updated.push({n:topicIndex,k:'open',q:'',a:cleaned||'skip'})
-  updated.push({n:topicIndex,k:'close',q:'Is there anything else that you think is important to tell me about your '+topics[topicIndex]+'?',a:'No.'})
- }
- log=updated
- const resetKeys=new Set((topicKeys[topicIndex]||[]).map(k=>'@'+k))
- excluded=excluded.filter(x=>!resetKeys.has(x))
+ editTopic(session,topicIndex,newText)
+ aiResult=null
  editingTopic=null
  finish()
 }
 
 function submit(){
- const a=$('reply').value.trim(),c=turn(log)
+ const a=$('reply').value.trim(),c=turn(session.utterances)
  if(!a||!c){status('Take your time. You can say or type “skip”.');return}
  halt()
+ const crisis=checkCrisis(a)
+ if(crisis.triggered){
+  pause('')
+  crisisNotice=crisis
+  stage='crisis'
+  $('reply').value=''
+  render()
+  return
+ }
  const help=clarify(a,c)
  $('reply').value='';info=help
- if(!help){log.push({...c,a});excluded=[]}
+ if(!help){appendTurn(session,{...c,a});stage='discovery'}
  render()
+ const nextTurn=turn(session.utterances)
  if(guide){
-  if(turn(log))say([info,turn(log).q].filter(Boolean))
+  if(nextTurn)say([info,nextTurn.cueId||nextTurn.q].filter(Boolean))
   else say(['complete'],true)
- }else if(auto&&turn(log)){
+ }else if(auto&&nextTurn){
   timer=setTimeout(()=>listen(),250)
- }else if(turn(log)&&!help){
+ }else if(nextTurn&&!help){
   $('reply').focus({preventScroll:true})
  }
 }
 
 function rewind(i){
- if(i<0||!log[i])return
- if(i<log.length-1&&!confirm('Return to this earlier question and continue from here?'))return
- pause();const old=log[i];log=log.slice(0,i);excluded=[];info='';$('reply').value=old.a;render();$('history').open=false
+ if(i<0||!session.utterances[i])return
+ if(i<session.utterances.length-1&&!confirm('Return to this earlier question and continue from here?'))return
+ pause();const old=session.utterances[i];rewindTo(session,i);stage='discovery';editingTopic=null;info='';$('reply').value=old.a;render();$('history').open=false
 }
 
 function say(line,last=false){
@@ -365,18 +711,20 @@ async function listen(){
      return
     }
     const cleanCmd=text.toLowerCase().replace(/[.!?,]+$/,'').trim()
+    const curTurn=turn(session.utterances)
     if(cleanCmd==='repeat'||cleanCmd==='repeat the question'){
-     say(['repeat_ack',turn(log).q]);return
+     if(curTurn)say(['repeat_ack',curTurn.cueId||curTurn.q]);return
     }
     if(cleanCmd==='pause'||cleanCmd==='stop listening'){
      pause('Voice paused. Tap Hands-free or type to continue.','voice_paused');return
     }
-    if(cleanCmd==='go back'&&log.length){
-     const old=log.pop();$('reply').value='';info='';render();say(old.q);return
+    if(cleanCmd==='go back'&&session.utterances.length){
+     const old=session.utterances[session.utterances.length-1]
+     rewindTo(session,session.utterances.length-1);$('reply').value='';info='';render();say(old.cueId||old.q);return
     }
     const trimmed=text.replace(/[, ]*\bnext question[.!?, ]*$/i,'').trim()
     if(!trimmed){
-     say(['take_time',turn(log).q]);return
+     if(curTurn)say(['take_time',curTurn.cueId||curTurn.q]);return
     }
     const base=$('reply').value.trim()
     $('reply').value=[base,trimmed].filter(Boolean).join(' ')
@@ -468,14 +816,14 @@ $('guided').onclick=()=>{
  if(guide){pause();return}
  primeAudio()
  auto=false;guide=true;acquireWakeLock();render()
- const c=turn(log)
+ const c=turn(session.utterances)
  if(!c)return
- if(!voiceIntroDone&&log.length===0){
+ if(!voiceIntroDone&&session.utterances.length===0){
   voiceIntroDone=true
-  say(['voice_intro',c.q])
+  say(['voice_intro',c.cueId||c.q])
  }else{
   voiceIntroDone=true
-  say(c.q)
+  say(c.cueId||c.q)
  }
 }
 $('reply').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}
@@ -487,13 +835,42 @@ $('send').onclick=()=>{
  }
  submit()
 }
-$('back').onclick=()=>rewind(log.length-1)
-$('help').onclick=()=>{const c=turn(log);if(!c)return;info=clarify('help',c);$('extra').textContent=info;if(guide)say([info,c.q])}
+$('back').onclick=()=>rewind(session.utterances.length-1)
+$('help').onclick=()=>{const c=turn(session.utterances);if(!c)return;info=clarify('help',c);$('extra').textContent=info;if(guide)say([info,c.cueId||c.q])}
 $('past').onclick=e=>{if(e.target.dataset.rewind!==undefined)rewind(+e.target.dataset.rewind)}
+$('result').onkeydown=e=>{
+ if(e.target&&e.target.id==='exploreReply'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+  e.preventDefault();submitExploreReply()
+ }
+}
 $('result').onclick=e=>{
+ if(e.target.id==='returnEntrance')return location.reload()
+ if(e.target.id==='confirmRecap'){editingTopic=null;fetchReflection();return}
+ if(e.target.id==='editScene'){aiRequestSeq++;exploreSeq++;exploreBusy=false;stage='recap';editingTopic=null;finish();window.scrollTo(0,0);return}
+ if(e.target.id==='startExplore'){requestExploreTurn('');return}
+ if(e.target.id==='skipExplore'){skipExploration(session);finish();return}
+ if(e.target.id==='exploreSend'){submitExploreReply();return}
+ if(e.target.id==='exploreReject'){submitExploreReply("No, that doesn't fit.");return}
+ if(e.target.id==='exploreWrap'){
+  const box=$('exploreReply')
+  const pending=box?box.value.trim():''
+  if(pending){
+   const crisis=checkCrisis(pending)
+   if(crisis.triggered){crisisNotice=crisis;stage='crisis';render();return}
+   const current=session.exploration.turns[session.exploration.turns.length-1]
+   let retired=[]
+   if(current&&isRejectionReply(pending)){
+    retired=extractConceptTermsFromPrompt(current.prompt,current.focusConcept)
+    if(retired.length)retireTerms(session,retired)
+   }
+   recordExplorationReply(session,pending,{retiredTerms:retired})
+  }
+  requestExploreClosing()
+  return
+ }
  if(e.target.id==='print')return window.print()
  if(e.target.id==='copyReflection'){
-  const r=interpret(log,excluded)
+  const r=evaluateSession(session)
   if(navigator.clipboard){
    navigator.clipboard.writeText(buildPlainSummary(r)).then(()=>{
     e.target.textContent='Copied ✓'
@@ -502,11 +879,12 @@ $('result').onclick=e=>{
   }
   return
  }
- if(e.target.id==='restore'){excluded=[];finish();return}
+ if(e.target.id==='restore'){restoreRejections(session);finish();return}
  if(e.target.dataset.dismiss!==undefined){
-  const card=interpret(log,excluded).selected[+e.target.dataset.dismiss]
+  const r=evaluateSession(session)
+  const card=activeCards(r)[+e.target.dataset.dismiss]
   if(card){
-   excluded.push(card.id,...card.evidence.map(([k])=>'@'+k))
+   rejectClaim(session,card)
    finish()
   }
   return
@@ -527,7 +905,7 @@ $('result').onclick=e=>{
   editingTopic=null;finish();return
  }
 }
-$('reset').onclick=()=>{if((log.length||$('reply').value)&&!confirm('Clear this conversation and start again?'))return;location.reload()}
+$('reset').onclick=()=>{if((session.utterances.length||$('reply').value)&&!confirm('Clear this conversation and start again?'))return;location.reload()}
 function startExperience(spoken){
  $('intro').hidden=true
  if(spoken)acquireWakeLock()

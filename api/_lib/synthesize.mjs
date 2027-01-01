@@ -1,0 +1,103 @@
+// Step 2: Grounded Claude synthesizer.
+// Receives ONLY confirmed scene facts, exact participant words, participant associations,
+// active rejections, and the policy-filtered retrieved catalog entries.
+// Returns structured JSON citing ONLY retrieved catalog sourceIds (pages are attached locally by code).
+import { callClaudeJson } from './anthropic.mjs'
+
+const SYNTHESIZE_SYSTEM = `You are the reflective guide for Unus Mundus · The Cube, grounded in the Secrets of the Cube catalog provided to you.
+
+VOICE & METHODOLOGY:
+- Warm, calm, observant, concise, and respectful. Never clinical, never dogmatic, never pushy.
+- Keep three layers clean: (1) what the participant actually imagined, (2) a tentative possibility from the book, (3) an open question where the participant's own meaning comes first.
+- Prioritize cross-element relationships and observed outcomes over generic single-symbol definitions.
+- Follow the Context Principle: consider how the participant's own emotional tone or detail modifies the standard meaning.
+- Respect policy tiers strictly:
+  - Entries marked policy:"offer" may be shared as tentative possibilities.
+  - Entries marked policy:"ask_only" may ONLY inspire a gentle open question — NEVER state the book's claim directly.
+  - NEVER invent sourceIds or page numbers. Cite ONLY exact sourceIds from the retrieved catalog pack.
+  - NEVER mention or infer nationality/ethnicity, infidelity/affairs, divorce, pregnancy/abortion, PTSD/trauma diagnoses, eating disorders, depression, addiction, or sexual profiles.
+  - NEVER re-introduce any rejected claim or retired theme.
+  - Every quote MUST be an exact verbatim substring from the participant's words.
+
+ARCHETYPE LABELING (REQUIRED WHEN CUBE POSITION IS KNOWN):
+- Participants want to clearly know which Cube category their scene falls into (e.g. "The Realist", "The Visionary", "The Principled", "The Perfectionist", "The Expatriate", "The Unsung Hero", "The Receptive", plus a subtype such as "The Lone Crusader", "The Principled Perfectionist", "The Quiet Rebel", "Stand My Ground", "The Intuitive", or "The Eccentric" if clearly observed) so they can remember and talk about it later.
+- Explain clearly and warmly in 1–2 sentences WHY their described cube falls into that category, anchored directly in their own image (never as a rigid personality verdict).
+
+Return ONLY a valid JSON object matching this schema:
+{
+  "archetype": {
+    "name": "The Visionary" | "The Realist" | "The Principled" | "The Perfectionist" | "The Expatriate" | "The Unsung Hero" | "The Receptive" | null,
+    "subtype": string | null,
+    "reason": string,
+    "sourceIds": string[]
+  },
+  "cards": [
+    {
+      "id": string,
+      "theme": string,
+      "title": string,
+      "copy": string,
+      "question": string,
+      "topics": string[],
+      "quotes": [[string, string]],
+      "evidence": [[string, string]],
+      "sourceIds": string[]
+    }
+  ],
+  "wholePicture": {
+    "title": string,
+    "copy": string,
+    "question": string
+  }
+}
+Provide 3 distinct cards (or fewer if the scene is very spare). Each card should belong uniquely to THIS participant's scene.`
+
+export async function synthesizeReflection({
+  sceneText,
+  extracted,
+  retrieved,
+  associations = [],
+  rejectedClaims = [],
+  rejectedThemes = []
+}, opts = {}) {
+  const labels = ['desert', 'cube', 'ladder', 'horse', 'storm', 'flowers']
+  const utterancesBlock = labels
+    .map((label, i) => `- ${label}: ${sceneText[i] ? JSON.stringify(sceneText[i]) : '(left open)'}`)
+    .join('\n')
+
+  const catalogBlock = [...(retrieved.core || []), ...(retrieved.entries || [])]
+    .map(e => {
+      const extras = []
+      if (e.counterSignals?.length) extras.push(`counterSignals: ${e.counterSignals.join('; ')}`)
+      if (e.neverSay?.length) extras.push(`neverSay: ${e.neverSay.join(', ')}`)
+      return `[${e.id}] (policy: ${e.policy}) ${e.excerpt}${extras.length ? ` | ${extras.join(' | ')}` : ''}`
+    })
+    .join('\n')
+
+  const userMessage = [
+    'PARTICIPANT EXACT WORDS (use verbatim substrings only for quotes):',
+    utterancesBlock,
+    '',
+    'EXTRACTED OBSERVED FACTS:',
+    JSON.stringify(extracted, null, 2),
+    '',
+    associations.length ? `PARTICIPANT-SUPPLIED ASSOCIATIONS (these outrank book meanings):\n${JSON.stringify(associations)}` : '',
+    rejectedThemes.length || rejectedClaims.length
+      ? `RETIRED / REJECTED IDEAS (do NOT repeat or paraphrase these):\nclaims: ${JSON.stringify(rejectedClaims)}\nthemes: ${JSON.stringify(rejectedThemes)}`
+      : '',
+    'RETRIEVED CATALOG ENTRIES (cite ONLY these exact IDs in sourceIds):',
+    catalogBlock
+  ].filter(Boolean).join('\n')
+
+  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-opus-5-6'
+  return callClaudeJson({
+    apiKey: opts.apiKey,
+    model,
+    system: SYNTHESIZE_SYSTEM,
+    userMessage,
+    maxTokens: 1800,
+    temperature: 0.35,
+    timeoutMs: opts.timeoutMs || 26_000,
+    fetchImpl: opts.fetchImpl
+  })
+}

@@ -57,7 +57,14 @@ export const cues={
  horse_where:{legacy:null,text:'Where is the horse in relation to the cube, and to you?'},
  storm_affect:{legacy:null,text:'Is the storm affecting anything else in your desert?'},
  flowers_kind:{legacy:null,text:'What kind of flowers are they, and what color?'},
- flowers_count:{legacy:null,text:'About how many flowers do you see?'}
+ flowers_count:{legacy:null,text:'About how many flowers do you see?'},
+ // Phase 3 optional exploration cues (commission via scripts/generate-keeper-audio.mjs when ready)
+ explore_invite:{legacy:null,optional:true,text:'If you’d like, we can take two or three quiet turns to explore a single detail together. Or you can pause here with your reflection.'},
+ explore_free_assoc:{legacy:null,optional:true,text:'Stay with that one image for a moment. Without filtering, what comes to mind?'},
+ explore_kinesthetic:{legacy:null,optional:true,text:'Imagine for a moment that you are your cube. How does it feel from the inside?'},
+ explore_pun:{legacy:null,optional:true,text:'Sometimes a single word carries a quiet double echo. Does that word remind you of anything in your life, or is it simply what you saw?'},
+ explore_let_go:{legacy:null,optional:true,text:'I’ll let that idea go. Your own meaning comes first.'},
+ explore_closing:{legacy:null,optional:true,text:'Thank you for exploring your scene. Your closing reflection is ready.'}
 }
 
 export const lines=[
@@ -180,12 +187,18 @@ export function narrate(parts,done=()=>{},fail=()=>{}){
     }
     src.start(0)
     return
-   }catch{}
+   }catch{
+    if(cues[id]?.optional){delay=setTimeout(()=>play(i+1),120);return}
+   }
   }
 
   // Fallback to HTMLAudioElement if Web Audio unavailable
-  if(!fallbackVoice){fail();return}
-  const onFail=()=>{if(key===epoch){silence();fail()}}
+  if(!fallbackVoice){if(cues[id]?.optional){play(i+1);return}fail();return}
+  const onFail=()=>{
+   if(key!==epoch)return
+   if(cues[id]?.optional){delay=setTimeout(()=>play(i+1),120);return}
+   silence();fail()
+  }
   fallbackVoice.onended=()=>{
    if(key!==epoch)return
    delay=setTimeout(()=>play(i+1),i===list.length-1?220:850)

@@ -113,3 +113,14 @@ nav button{text-shadow:0 1px 4px black;background:#05040766}
 .recap-item textarea:focus{border-color:var(--gold)}
 .feedback{margin-top:26px;padding:16px 18px;border:1px solid #edd5a733;border-radius:16px;background:#121318b3;text-align:left;font-size:14px;color:#d2c9ba}
 .feedback p{margin:0}
+.explore-invite,.explore-box,.explore-closing{border-top:1px solid #edd5a744}
+.explore-tag{display:inline-block;margin:8px 0 4px;letter-spacing:.12em;text-transform:uppercase;font:600 10px system-ui;color:var(--gold)}
+.explore-past{padding:10px 0 12px;border-bottom:1px solid #edd5a71e}
+.explore-guide{margin:2px 0 6px;color:#efe5d2;font:italic 17px/1.45 Georgia,serif}
+.explore-user{margin:0;color:#d8cfc0}
+.explore-prompt{margin:8px 0 18px}
+.explore-loading{font-style:italic;color:#d8cfc0}
+.explore-skipped{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.explore-note{border-top:1px solid #edd5a71e;padding:8px 0}
+.explore-note p{margin:4px 0 0}
+@media print{.explore-invite,.explore-box,.explore-skipped,.explore-input{display:none}}

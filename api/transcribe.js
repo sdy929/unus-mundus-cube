@@ -6,7 +6,8 @@ function setCors(req, res) {
   const origin = req.headers.origin || ''
   if (
     origin === 'https://sdy929.github.io' ||
-    origin.endsWith('.vercel.app') ||
+    origin === 'https://unus-mundus-cube.vercel.app' ||
+    /^https:\/\/unus-mundus-cube(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin) ||
     origin.startsWith('http://localhost:') ||
     origin.startsWith('http://127.0.0.1:')
   ) {
@@ -15,6 +16,7 @@ function setCors(req, res) {
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Cache-Control', 'no-store')
 }
 
 function extFromMime(mime) {
