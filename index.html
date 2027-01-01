@@ -1,0 +1,415 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>The Cube · Unus Mundus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 10%,#fffbf1,#f6f1e8 65%);min-height:100vh;color:#183d38;font:16px/1.6 system-ui}header,footer,main{width:min(92%,940px);margin:auto}header,footer,.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{padding:22px 0;border-bottom:1px solid #ddd8cc}header strong{font:22px Georgia;letter-spacing:5px}button,textarea{font:inherit;color:inherit}button{background:transparent;border:1px solid #b6bfb6;border-radius:25px;padding:10px 18px;cursor:pointer;font-size:15px}button:hover,button:focus-visible{background:#e7e9de}button:disabled{opacity:.45;cursor:default}.primary{background:#16463e;color:white;border-color:#16463e}.primary:hover,.primary:focus-visible{background:#245e54}.link{border:0;padding:8px 5px;text-decoration:underline;text-underline-offset:4px}main{max-width:670px;margin:5vh auto 7vh;text-align:center}h1,h2{font:normal clamp(31px,4.3vw,46px)/1.16 Georgia;margin:18px auto 28px;letter-spacing:-.6px;text-wrap:balance}h2{font-size:28px;margin-bottom:12px}.label{letter-spacing:3px;text-transform:uppercase;font:600 11px system-ui;color:#855538;letter-spacing:3px}small,footer,#status,summary{font-size:14px;color:#51655e}footer{border-top:1px solid #ddd8cc;padding:18px 0}textarea{width:100%;display:block;resize:vertical;min-height:102px;border:0;background:transparent;outline:none;line-height:1.5;padding:10px;font-size:18px}.box{background:#fffdf8;padding:14px;border:1px solid #cdcfc4;border-radius:22px;box-shadow:0 12px 32px #67533909}.box:focus-within{border-color:#44776e}#status{margin:14px 0;min-height:24px}article,details,.history{text-align:left;margin:18px 0}summary{cursor:pointer;padding:8px 0}article{border-top:1px solid #d6d6ca;padding:18px 0}p,blockquote{overflow-wrap:anywhere;white-space:pre-line}blockquote{font:italic 21px/1.45 Georgia;margin:12px 0 24px}#mark{margin:0 auto 10px;height:82px;width:100px;display:block}body.live #mark{animation:pulse 2s infinite alternate}body.live #mic{background:#8f462f;color:white}@keyframes pulse{to{opacity:.5;transform:scale(.94)}}@media(prefers-reduced-motion:reduce){body.live #mark{animation:none}}[hidden]{display:none!important}#extra{color:#775536}#past p{margin:2px 0 14px}#past button{float:right}.history{border-top:1px solid #ddd8cc;padding-top:12px}@media(max-width:520px){header{padding:14px 0}header strong{font-size:17px}main{margin:3vh auto}#mark{height:60px}button{padding:10px 14px}.box{padding:10px}h1{font-size:30px}}@media print{button,footer,details,#mark,.feedback{display:none}article{break-inside:avoid}}
+</style><link rel="stylesheet" href="design.css">
+<div class="temple" aria-hidden="true"></div><canvas id="cosmos" aria-hidden="true"></canvas>
+<nav><button id="about">About</button><strong class="brand">UNUS MUNDUS</strong><button id="sound" aria-pressed="false"><svg width="22" height="20" viewBox="0 0 22 20" stroke="currentColor" aria-hidden="true"><path d="M1 8v4m5-7v10M11 1v18m5-14v10m5-7v4"/></svg><span>Sound off</span></button></nav>
+<dialog id="details"><button id="close" aria-label="Close">×</button><h2>About Unus Mundus</h2><p>Unus Mundus is a collection of guided experiences for self-discovery. The first, The Cube, is a conversation with your imagination. You’ll build a scene in your mind, one question at a time. At the end, you’ll receive reflections drawn from your own descriptions.</p><p>Find a quiet place. Speak or type, pause whenever you like, and trust the first details that come to you. There’s no score and no right answer.</p><p>Your responses live only in this tab until you restart or reload. Nothing is saved to a server. Voice recognition may use your browser’s online speech service. This is a reflection exercise, not a psychological assessment.</p></dialog>
+<section id="gate">
+<svg id="portal" viewBox="-250 -220 500 440" fill="none" stroke="#dfb777" aria-hidden="true">
+<defs>
+<radialGradient id="fire"><stop stop-color="#fffde1"/><stop offset=".12" stop-color="#ffe09c" stop-opacity=".85"/><stop offset=".4" stop-color="#ffae4f" stop-opacity=".25"/><stop offset="1" stop-color="#ffa339" stop-opacity="0"/></radialGradient>
+<path id="spark" fill="#ffdfa3" stroke="none" d="M0-13 Q1-1 9 0 Q1 1 0 13 Q-1 1-9 0 Q-1-1 0-13"/>
+</defs>
+<g stroke-width=".8"><circle r="163" opacity=".75"/><circle r="170" opacity=".4"/><circle r="191" stroke-dasharray="1 6" opacity=".8"/><path d="M-227 0H227M0-215V215" opacity=".52"/>
+<g id="orbit"></g><g id="rings"></g><g id="traces"></g>
+<g stroke="#ffda96"><path d="M0-157Q-147 0 0 157Q147 0 0-157Z"/><path d="M0-135Q-82 0 0 135Q82 0 0-135Z" opacity=".6"/></g>
+<g id="sun"><ellipse rx="85" ry="183" fill="url(#fire)" stroke="none" opacity=".64"/><ellipse rx="19" ry="145" fill="url(#fire)" stroke="none"/><path d="M0-118Q-7 0 0 118Q7 0 0-118Z" fill="#fff7d2" stroke="none"/><ellipse rx="95" ry="9" fill="url(#fire)" stroke="none"/><use href="#spark" transform="scale(2.4)"/></g>
+<use href="#spark" y="-191"/><use href="#spark" y="191"/><use href="#spark" x="-191"/><use href="#spark" x="191"/>
+<circle r="3" cx="-227" fill="#e7be78"/><circle r="3" cx="227" fill="#e7be78"/></g></svg>
+<div id="invitation"><div class="edition">Experience 01</div><h1>The Cube</h1>
+<p>There are parts of you that you have always known,<br> but have never seen.</p>
+<button id="begin">Begin the journey <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 8h23m-7-6 7 6-7 6"/></svg></button></div>
+<div class="ornament" aria-hidden="true">✧</div>
+</section>
+<section id="intro" hidden aria-labelledby="introTitle">
+<div class="edition">Experience 01</div>
+<h1 id="introTitle" tabindex="-1">The Cube</h1>
+<p>Imagine a scene, one question at a time. Describe what comes to mind in your own words. At the end, you’ll explore what the details of your scene might reveal about you.</p>
+<p class="advice">For the best experience, we recommend guided speaking. You can close your eyes, listen, and stay with the image as it unfolds.</p>
+<h2>How would you like to begin?</h2>
+<div class="modes">
+<button id="voiceStart">
+<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="14" y="3" width="12" height="23" rx="6"/><path d="M9 17v3a11 11 0 0 0 22 0v-3M20 31v6m-6 0h12"/></svg>
+<span>Guided Speaking</span>
+<small>Listen and answer aloud with your eyes closed. A few seconds of quiet sends each answer, guided throughout by The Keeper.</small>
+<b>Start with voice →</b>
+</button>
+<button id="screenStart">
+<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="6" width="34" height="24" rx="3"/><path d="M20 30v6m-7 0h14M11 15h18m-18 6h12"/></svg>
+<span>Screen Prompts</span>
+<small>Read each question and type your answer at your own pace. No microphone required.</small>
+<b>Start on screen →</b>
+</button>
+</div>
+<p id="voiceNote" class="alert" role="alert" hidden></p>
+<small id="notice">Both paths begin with five optional breaths. Guided speaking requests microphone access now so nothing interrupts once you close your eyes. Your browser may process speech online.</small>
+<button class="link" id="returnGate">Back to the entrance</button>
+</section>
+<section id="settle" hidden aria-label="Five guided breaths">
+<div class="edition" id="count"></div>
+<div class="breathSpace" aria-hidden="true"><div id="breathOrb"></div></div>
+<h1 id="cue" tabindex="-1" aria-live="polite"></h1>
+<p id="settleNote">Breathe at your own pace. Let the circle guide you.</p>
+<div><button id="breathPause">Pause</button> <button class="link" id="skipBreaths">Skip breathing</button></div>
+</section>
+<div id="journey" hidden>
+<header><strong>The Cube</strong><button id="reset" class="link">Start over</button></header>
+<main>
+<svg id="mark" viewBox="0 0 100 82" fill="none" stroke="#ae764d" aria-hidden="true"><circle cx="50" cy="41" r="36" opacity=".55"/><ellipse cx="50" cy="41" rx="20" ry="36" transform="rotate(50 50 41)"/><ellipse cx="50" cy="41" rx="20" ry="36" transform="rotate(-50 50 41)"/><circle cx="50" cy="41" r="6" fill="#ae764d"/></svg>
+<div id="topic" class="label"></div>
+<p id="extra" role="status"></p>
+<h1 id="question" aria-live="polite"></h1>
+<section id="talk">
+<div class="box"><textarea id="reply" aria-labelledby="question" placeholder="Type your answer or use the microphone…" rows="3"></textarea>
+<div class="bar"><button id="mic"><span aria-hidden="true">◉</span> Speak</button><button id="send" class="primary">Send ↑</button></div></div>
+<div id="status" role="status"></div>
+<div class="bar"><button class="link" id="back">Go back</button><button id="guided">Hands-free conversation</button><button class="link" id="help">Clarify</button></div>
+<details id="instructions"><summary>How voice works</summary>
+<p>In Screen Prompts, tap Speak once to answer aloud throughout the exercise. Tap Pause mic to return to typing at any moment without losing your words.</p>
+<p>Hands-free reads each question aloud and listens afterward. After you speak, about five seconds of quiet sends your answer. Keep talking to extend it, or say “next question” to send sooner. Silence alone never skips a question. Say “repeat”, “pause”, or “go back” on their own to control the guide. Say “skip” to leave a question unanswered.</p>
+<p>Your browser may send audio to its speech provider. Your typed text stays only in this tab until you restart or reload.</p></details>
+</section>
+<section id="result" hidden></section>
+<details id="history" hidden><summary>Review your conversation</summary><div id="past"></div></details>
+</main>
+<footer><span>A reflection exercise · Take your time</span><span>Your words stay in this tab.</span></footer></div><script type="module" src="gate.js"></script>
+<script type="module">
+import {topics,turn,clarify,interpret} from './conversation.mjs'
+import {narrate,silence,settle,primeAudio,preloadCue} from './narration.js'
+const $=id=>document.getElementById(id)
+const R=window.SpeechRecognition||window.webkitSpeechRecognition
+const QUIET_MS=5500
+const INTERIM_QUIET_MS=6200
+const topicKeys={0:[],1:['base','touch','size','distance','material'],2:['ladder'],3:['horse'],4:['storm','mood'],5:['flowers','effect']}
+let log=[],auto=false,guide=false,rec=null,generation=0,excluded=[],info='',timer,emptyRuns=0,wakeLock=null,editingTopic=null,voiceIntroDone=false
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):''
+const status=t=>$('status').textContent=t
+
+async function acquireWakeLock(){
+ if(!('wakeLock' in navigator)||wakeLock)return
+ try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch{}
+}
+function releaseWakeLock(){
+ if(wakeLock){try{wakeLock.release()}catch{} wakeLock=null}
+}
+
+function halt(){
+ generation++;clearTimeout(timer)
+ const old=rec;rec=null
+ if(old)try{old.abort()}catch{}
+ silence()
+ document.body.classList.remove('live')
+ $('mic').textContent='◉ Speak';$('reply').readOnly=false
+}
+function pause(note='Voice paused. Your answer is still here.',spokenCue=null){
+ const wasGuided=guide
+ guide=false;auto=false;halt();releaseWakeLock()
+ $('mic').hidden=false;$('mic').disabled=!R;$('guided').textContent='Hands-free conversation'
+ status(note)
+ if(wasGuided&&spokenCue)narrate([spokenCue])
+}
+function render(){
+ const c=turn(log)
+ $('talk').hidden=!c;$('result').hidden=!!c
+ $('topic').textContent=c?`${c.n+1} of ${topics.length} · Your ${topics[c.n]}`:'Your reflection'
+ $('question').textContent=c?c.q:'The scene you imagined'
+ $('extra').textContent=info
+ $('history').hidden=!log.length
+ $('past').innerHTML=log.map((r,i)=>'<div class="history"><button data-rewind="'+i+'">Revisit</button><small>'+esc(r.q)+'</small><p>'+esc(r.a)+'</p></div>').join('')
+ $('back').disabled=!log.length
+ $('guided').textContent=guide?'Pause voice':'Hands-free conversation'
+ $('mic').hidden=guide;$('mic').disabled=!R||guide;$('guided').disabled=!R
+ if(!R)$('reply').placeholder='Type your answer here…'
+ status(!R?'Voice isn’t available in this browser. You can type or use keyboard dictation.':guide?'Voice is on. Pause for ~5 seconds after speaking to send.':'Enter to send · Shift + Enter for a new line')
+ if(!c){$('history').open=false;releaseWakeLock();finish()}
+ else if(c.k==='open')preloadCue(topics[c.n]+'_close')
+ window.scrollTo(0,0)
+}
+function buildPlainSummary(r){
+ const lines=['UNUS MUNDUS · THE CUBE','']
+ lines.push('YOUR SCENE')
+ topics.forEach((t,i)=>lines.push(`${cap(t)}: ${r.sceneText[i]||'(left open)'}`))
+ lines.push('','REFLECTIONS')
+ r.selected.forEach(c=>{
+  lines.push(`\n— ${c.title}\n${c.copy}\nQuestion: ${c.question}`)
+ })
+ return lines.join('\n')
+}
+function finish(){
+ const r=interpret(log,excluded)
+ const cardsHtml=r.selected.map((c,i)=>{
+  const quoteBits=(c.quotes||[]).map(([t,q])=>`<p class="quote-ref"><b>Your ${esc(t)}:</b> “${esc(q)}”</p>`).join('')
+  const evBits=c.evidence.length?`<small>${esc(c.evidence.map(x=>x[1]).join(' · '))} · ${esc(c.pages)}</small>`:`<small>${esc(c.pages)}</small>`
+  const dismissBtn=c.fallback?'':`<button data-dismiss="${i}">That doesn’t fit</button>`
+  return `<article><h2>${esc(c.title)}</h2><p>${esc(c.copy)}</p><blockquote>${esc(c.question)}</blockquote><details><summary>What inspired this?</summary>${quoteBits}${evBits}</details>${dismissBtn}</article>`
+ }).join('')
+
+ const recapHtml=topics.map((t,i)=>{
+  const txt=r.sceneText[i]||''
+  if(editingTopic===i){
+   return `<div class="recap-item editing"><div class="recap-head"><span class="label">${esc(cap(t))}</span></div><textarea id="editTopicBox" rows="3">${esc(txt)}</textarea><div class="bar"><button data-save-topic="${i}" class="primary">Save changes</button><button data-cancel-edit="1">Cancel</button></div></div>`
+  }
+  return `<div class="recap-item"><div class="recap-head"><span class="label">${esc(cap(t))}</span><button class="link" data-edit-topic="${i}">Edit</button></div><p>${txt?esc(txt):'<small>Left open</small>'}</p></div>`
+ }).join('')
+
+ $('result').innerHTML=
+  `<article><div class="label">Your desert</div><blockquote>${esc(r.desert||'You left the landscape open.')}</blockquote><p>Looking back at this place, what changed for you as the rest of the scene appeared?</p></article>`+
+  cardsHtml+
+  `<article class="recap"><div class="label">Your scene · edit any detail</div><p class="recap-note">Correcting one part updates your reflections while keeping the rest of your scene intact.</p>${recapHtml}</article>`+
+  `<p>These are invitations to reflect. Your own meaning comes first.</p>`+
+  `<div class="bar"><button id="copyReflection">Copy reflection</button><button id="print">Print reflection</button>${excluded.length?'<button id="restore">Restore reflections</button>':''}</div>`+
+  `<div class="feedback"><p><b>Early prototype feedback</b> — Your session stays private in this tab and is never sent automatically. If you’re testing this build, let the creator know: (1) device &amp; mode used, (2) anything that broke immersion, (3) whether the reflection felt specific to your scene.</p></div>`
+}
+function saveTopicEdit(topicIndex,newText){
+ const cleaned=newText.trim()
+ // Replace this section's entries in place while preserving all other sections untouched.
+ const updated=[]
+ let replaced=false
+ for(const entry of log){
+  if(entry.n!==topicIndex){updated.push(entry);continue}
+  if(!replaced){
+   replaced=true
+   updated.push({n:topicIndex,k:'open',q:entry.q,a:cleaned||'skip'})
+   updated.push({n:topicIndex,k:'close',q:'Is there anything else that you think is important to tell me about your '+topics[topicIndex]+'?',a:'No.'})
+  }
+ }
+ if(!replaced){
+  updated.push({n:topicIndex,k:'open',q:'',a:cleaned||'skip'})
+  updated.push({n:topicIndex,k:'close',q:'Is there anything else that you think is important to tell me about your '+topics[topicIndex]+'?',a:'No.'})
+ }
+ log=updated
+ // Clear only exclusions tied to the edited section so unrelated dismissed readings stay retired.
+ const resetKeys=new Set((topicKeys[topicIndex]||[]).map(k=>'@'+k))
+ excluded=excluded.filter(x=>!resetKeys.has(x))
+ editingTopic=null
+ finish()
+}
+function submit(){
+ const a=$('reply').value.trim(),c=turn(log)
+ if(!a||!c){status('Take your time. You can say or type “skip”.');return}
+ halt(); const help=clarify(a,c)
+ $('reply').value='';info=help
+ if(!help){log.push({...c,a});excluded=[]}
+ render()
+ if(guide){
+  if(turn(log))say([info,turn(log).q].filter(Boolean))
+  else say(['complete'],true)
+ }else if(auto&&turn(log))listen()
+ else if(turn(log)&&!help)$('reply').focus({preventScroll:true})
+}
+function rewind(i){
+ if(i<0||!log[i])return
+ if(i<log.length-1&&!confirm('Return to this earlier question and continue from here?'))return
+ pause();const old=log[i];log=log.slice(0,i);excluded=[];info='';$('reply').value=old.a;render();$('history').open=false
+}
+function say(line,last=false){
+ halt();const g=generation
+ status('Reading aloud…')
+ narrate(Array.isArray(line)?line:[line],()=>{
+  if(g!==generation)return
+  if(last){pause('');return}
+  emptyRuns=0;timer=setTimeout(()=>{if(g===generation)listen()},180)
+ },()=>pause('Audio unavailable. Continue by typing or use Speak.'))
+}
+// Deduplicate overlapping phrases sometimes emitted by Android Chrome Web Speech API
+function joinPhrases(results){
+ const out=[]
+ for(const res of results){
+  const t=(res[0]?.transcript||'').trim()
+  if(!t)continue
+  const prev=out.at(-1)
+  if(prev&&t.toLowerCase()===prev.toLowerCase())continue
+  if(prev&&t.toLowerCase().startsWith(prev.toLowerCase()+' ')){out[out.length-1]=t;continue}
+  out.push(t)
+ }
+ return out
+}
+function listen(){
+ halt()
+ const g=generation
+ let endTimer,session=0,lastHeardText=''
+ const current=()=>generation===g
+ function clearEnd(){clearTimeout(endTimer);endTimer=null}
+ function queueEnd(ms=QUIET_MS){
+  clearEnd()
+  if(!$('reply').value.trim())return
+  status('Listening · Keep speaking, or pause for ~5 seconds to send.')
+  endTimer=setTimeout(()=>{
+   if(current()&&$('reply').value.trim())submit()
+  },ms)
+ }
+ function capture(){
+  if(!current())return
+  const id=++session,valid=()=>current()&&session===id
+  const base=$('reply').value.trim()
+  let heard=false,error=''
+  try{
+   const r=rec=new R()
+   r.lang='en-US';r.continuous=true;r.interimResults=true
+   $('reply').readOnly=true
+   $('mic').textContent='Pause mic';document.body.classList.add('live')
+   if(!endTimer)status('Listening · Take your time. Pause for ~5 seconds after speaking to send.')
+   r.onspeechstart=()=>{if(valid()){clearEnd();status('Listening…')}}
+   r.onspeechend=()=>{if(valid()&&$('reply').value.trim()&&!endTimer)queueEnd(QUIET_MS)}
+   r.onresult=e=>{
+    if(!valid())return
+    const results=Array.from(e.results)
+    const phrases=joinPhrases(results)
+    const text=phrases.join(' ').trim()
+    if(!text)return
+    heard=true;emptyRuns=0
+    const value=[base,text].filter(Boolean).join(' ')
+    const changed=value!==lastHeardText
+    lastHeardText=value
+    $('reply').value=value
+    const allFinal=results.every(x=>x.isFinal)
+    if(!allFinal){
+     status('Listening…')
+     // Fallback timer for iOS Safari where isFinal may stay false
+     if(changed)queueEnd(INTERIM_QUIET_MS)
+     return
+    }
+    const cmd=phrases.at(-1).toLowerCase().replace(/[.!?,]+$/,'').trim()
+    if(['pause','stop listening','repeat','go back'].includes(cmd)){
+     clearEnd()
+     $('reply').value=[base,...phrases.slice(0,-1)].filter(Boolean).join(' ')
+     if(cmd==='repeat')say(['repeat_ack',turn(log).q])
+     else if(cmd==='go back'&&log.length){const old=log.pop();$('reply').value='';info='';render();say(old.q)}
+     else pause('Voice paused. Tap Hands-free or type to continue.','voice_paused')
+     return
+    }
+    if(/\bnext question[.!?, ]*$/i.test(value)){
+     clearEnd()
+     $('reply').value=value.replace(/[, ]*\bnext question[.!?, ]*$/i,'').trim()
+     if($('reply').value)submit();else say(['take_time',turn(log).q])
+     return
+    }
+    queueEnd(QUIET_MS)
+   }
+   r.onerror=e=>{
+    if(!valid())return
+    error=e.error
+    if(error!=='no-speech'&&error!=='aborted'){
+     clearEnd()
+     pause(error==='not-allowed'?'Allow microphone access to use voice, or type to continue.':'Voice interrupted. Your answer is saved. Resume or type to continue.','mic_error')
+    }
+   }
+   r.onend=()=>{
+    if(!valid())return
+    rec=null;session++
+    if($('reply').value.trim()&&!endTimer)queueEnd(QUIET_MS)
+    if(!heard)emptyRuns++
+    if(emptyRuns>=8){
+     pause('Voice paused after extended silence. Resume or type when ready.','voice_paused')
+     return
+    }
+    timer=setTimeout(capture,350)
+   }
+   r.start()
+  }catch{pause('Voice unavailable. Type your answer to continue.','mic_error')}
+ }
+ capture()
+}
+$('mic').onclick=()=>{
+ if(auto||guide){pause();return}
+ auto=true;emptyRuns=0;listen()
+}
+$('guided').onclick=()=>{
+ if(guide){pause();return}
+ auto=false;guide=true;emptyRuns=0;acquireWakeLock();render()
+ const c=turn(log)
+ if(!c)return
+ if(!voiceIntroDone&&log.length===0){
+  voiceIntroDone=true
+  say(['voice_intro',c.q])
+ }else{
+  say(c.q)
+ }
+}
+$('reply').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}}
+$('send').onclick=submit
+$('back').onclick=()=>rewind(log.length-1)
+$('help').onclick=()=>{const c=turn(log);if(!c)return;info=clarify('help',c);$('extra').textContent=info;if(guide)say([info,c.q])}
+$('past').onclick=e=>{if(e.target.dataset.rewind!==undefined)rewind(+e.target.dataset.rewind)}
+$('result').onclick=e=>{
+ if(e.target.id==='print')return window.print()
+ if(e.target.id==='copyReflection'){
+  const r=interpret(log,excluded)
+  if(navigator.clipboard){
+   navigator.clipboard.writeText(buildPlainSummary(r)).then(()=>{
+    e.target.textContent='Copied ✓'
+    setTimeout(()=>{if($('copyReflection'))$('copyReflection').textContent='Copy reflection'},2200)
+   }).catch(()=>{})
+  }
+  return
+ }
+ if(e.target.id==='restore'){excluded=[];finish();return}
+ if(e.target.dataset.dismiss!==undefined){
+  const card=interpret(log,excluded).selected[+e.target.dataset.dismiss]
+  if(card){
+   excluded.push(card.id,...card.evidence.map(([k])=>'@'+k))
+   finish()
+  }
+  return
+ }
+ if(e.target.dataset.editTopic!==undefined){
+  editingTopic=+e.target.dataset.editTopic
+  finish()
+  const box=$('editTopicBox')
+  if(box){box.focus();box.setSelectionRange(box.value.length,box.value.length)}
+  return
+ }
+ if(e.target.dataset.saveTopic!==undefined){
+  const box=$('editTopicBox')
+  saveTopicEdit(+e.target.dataset.saveTopic,box?box.value:'')
+  return
+ }
+ if(e.target.dataset.cancelEdit!==undefined){
+  editingTopic=null;finish();return
+ }
+}
+$('reset').onclick=()=>{if((log.length||$('reply').value)&&!confirm('Clear this conversation and start again?'))return;location.reload()}
+function startExperience(spoken){
+ $('intro').hidden=true
+ if(spoken)acquireWakeLock()
+ settle(spoken,()=>{
+  $('journey').hidden=false
+  window.scrollTo(0,0)
+  if(spoken)$('guided').click()
+  else $('reply').focus({preventScroll:true})
+ })
+}
+$('screenStart').onclick=()=>startExperience(false)
+$('voiceStart').onclick=async()=>{
+ $('voiceNote').hidden=true
+ primeAudio()
+ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+  $('voiceStart').disabled=true
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   stream.getTracks().forEach(t=>t.stop())
+  }catch{
+   $('voiceStart').disabled=false
+   $('voiceNote').textContent='Microphone access was not granted. Allow microphone access in your browser settings to use voice, or choose Screen Prompts instead.'
+   $('voiceNote').hidden=false
+   return
+  }
+  $('voiceStart').disabled=false
+ }
+ startExperience(true)
+}
+$('returnGate').onclick=()=>location.reload()
+if(!R){
+ $('voiceStart').disabled=true
+ $('voiceStart').querySelector('b').textContent='Unavailable in this browser'
+ $('notice').textContent='This browser does not support guided speaking. Choose Screen Prompts to continue.'
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&guide)acquireWakeLock()
+ else if(document.visibilityState==='hidden'&&guide)pause('Voice paused when leaving the tab. Tap Hands-free to resume.')
+})
+window.addEventListener('pagehide',()=>pause())
+render()
+</script></html>

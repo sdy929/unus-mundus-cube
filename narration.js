@@ -1,0 +1,190 @@
+// Stable cue manifest for Unus Mundus · The Cube (v10)
+// Primary audio: keeper/<id>.mp3 (The Keeper). Fallback: guide/<legacy>.mp3 when present.
+export const cues={
+ welcome:{legacy:0,text:'Welcome to Unus Mundus. Before we begin, take a moment to settle in.',screen:'Welcome. Take a moment to settle in.'},
+ settle:{legacy:1,text:'Find a comfortable position. Allow your shoulders to soften. And when you’re ready, gently close your eyes.',screen:'Let your shoulders soften. If you like, gently close your eyes.'},
+ prepare:{legacy:2,text:'There is nowhere else you need to be right now. For the next few moments, I invite you to leave the outside world behind. Let’s begin by taking five deep breaths together.',screen:'We’ll take five deep breaths together. Follow along at a pace that feels comfortable.'},
+ in:{legacy:3,text:'Breathe in, slowly.'},
+ out:{legacy:4,text:'And gently, breathe out.'},
+ voice_intro:{legacy:14,text:'After each question, just speak when you’re ready. A few seconds of quiet will tell me you’re finished.'},
+ take_time:{legacy:15,text:'Take your time.'},
+ complete:{legacy:16,text:'Thank you. Your reflection is ready. You can open your eyes when you’re ready.'},
+ desert:{legacy:17,text:'Now, I want you to imagine a desert. Take your time. What do you see?'},
+ cube:{legacy:18,text:'Now imagine a cube in your desert. How would you describe it?'},
+ ladder:{legacy:19,text:'Now picture a ladder in the same scene. What do you notice about it?'},
+ horse:{legacy:20,text:'Imagine a horse in your desert. What is it doing?'},
+ storm:{legacy:21,text:'Now imagine a storm. What’s happening in your desert?'},
+ flowers:{legacy:22,text:'Finally, picture flowers in your desert. What do you see?'},
+ desert_ground:{legacy:23,text:'What’s the ground like?'},
+ desert_air:{legacy:24,text:'What do you notice about the air around you?'},
+ desert_time:{legacy:25,text:'What’s the light like at this moment?'},
+ desert_around:{legacy:26,text:'What else, if anything, is around you?'},
+ desert_view:{legacy:27,text:'Where are you in this landscape?'},
+ desert_extent:{legacy:28,text:'How far does the desert seem to go?'},
+ desert_motion:{legacy:29,text:'What, if anything, is moving?'},
+ desert_feel:{legacy:30,text:'How does it feel to be there?'},
+ cube_base:{legacy:31,text:'Where is the cube in relation to the ground?'},
+ cube_touch:{legacy:32,text:'What part of it, if any, touches the surface beneath it?'},
+ cube_size:{legacy:33,text:'How big would it be if you stood beside it?'},
+ cube_distance:{legacy:34,text:'How far is it from you?'},
+ cube_material:{legacy:35,text:'What does it seem to be made of?'},
+ ladder_pos:{legacy:36,text:'Where is it in relation to your cube?'},
+ ladder_build:{legacy:37,text:'How would you describe the ladder itself?'},
+ horse_pos:{legacy:38,text:'Where is the horse in the scene?'},
+ horse_nature:{legacy:39,text:'What do you sense about the horse?'},
+ storm_pos:{legacy:40,text:'Where is the storm in relation to you?'},
+ storm_mood:{legacy:41,text:'How do you feel about the storm?'},
+ flowers_pos:{legacy:42,text:'Where are the flowers growing?'},
+ flowers_effect:{legacy:43,text:'What happens to them in the weather you described?'},
+ desert_close:{legacy:44,text:'Is there anything else that you think is important to tell me about your desert?'},
+ cube_close:{legacy:45,text:'Is there anything else that you think is important to tell me about your cube?'},
+ ladder_close:{legacy:46,text:'Is there anything else that you think is important to tell me about your ladder?'},
+ horse_close:{legacy:47,text:'Is there anything else that you think is important to tell me about your horse?'},
+ storm_close:{legacy:48,text:'Is there anything else that you think is important to tell me about your storm?'},
+ flowers_close:{legacy:49,text:'Is there anything else that you think is important to tell me about your flowers?'},
+ repeat_ack:{legacy:50,text:'Of course.'},
+ meaning_later:{legacy:51,text:'We can explore the meaning after the scene is complete. For now, go with your own impression.'},
+ allow_any:{legacy:52,text:'You can describe it exactly as it appears to you, even if it seems impossible. It’s fine if nothing comes to mind.'},
+ help_open:{legacy:53,text:'Use your own words. A small detail is enough, and you can say “skip” if you’re unsure.'},
+ help_close:{legacy:54,text:'This is a chance to add anything we missed. If you’re finished, just say no.'},
+ voice_paused:{legacy:null,text:'I’ve paused listening. Open your eyes whenever you’re ready to resume or type.'},
+ mic_error:{legacy:null,text:'I lost access to your microphone. Your words are saved. Open your eyes when you’re ready to continue.'}
+}
+
+// Legacy lines export kept for compatibility
+export const lines=[
+ cues.welcome.screen,cues.settle.screen,cues.prepare.screen,
+ 'Breathe in, slowly.','And gently, breathe out.','Breathe in.','Let it go.','Another breath in.','Slowly out.','Breathe in, gently.','And breathe out.','One last breath in.','And let it go.',
+ 'Let your breathing return to its natural rhythm.',
+ cues.voice_intro.text,cues.take_time.text,cues.complete.text,
+ cues.desert.text,cues.cube.text,cues.ladder.text,cues.horse.text,cues.storm.text,cues.flowers.text,
+ cues.desert_ground.text,cues.desert_air.text,cues.desert_time.text,cues.desert_around.text,cues.desert_view.text,cues.desert_extent.text,cues.desert_motion.text,cues.desert_feel.text,
+ cues.cube_base.text,cues.cube_touch.text,cues.cube_size.text,cues.cube_distance.text,cues.cube_material.text,
+ cues.ladder_pos.text,cues.ladder_build.text,cues.horse_pos.text,cues.horse_nature.text,cues.storm_pos.text,cues.storm_mood.text,cues.flowers_pos.text,cues.flowers_effect.text,
+ cues.desert_close.text,cues.cube_close.text,cues.ladder_close.text,cues.horse_close.text,cues.storm_close.text,cues.flowers_close.text,
+ cues.repeat_ack.text,cues.meaning_later.text,cues.allow_any.text,cues.help_open.text,cues.help_close.text
+]
+
+const normKey=s=>String(s||'').toLowerCase().replaceAll('’',"'").replaceAll('“','"').replaceAll('”','"').replace(/\s+/g,' ').trim()
+const textToCue=new Map()
+for(const [id,entry] of Object.entries(cues)){
+ textToCue.set(normKey(entry.text),id)
+ if(entry.screen)textToCue.set(normKey(entry.screen),id)
+}
+export function resolveCue(part){
+ if(!part)return null
+ if(cues[part])return part
+ return textToCue.get(normKey(part))||null
+}
+
+const voice=new Audio()
+voice.preload='auto'
+voice.volume=.87
+let epoch=0,delay
+const preloader=new Audio()
+preloader.preload='auto'
+
+export function primeAudio(){
+ try{
+  voice.src='keeper/welcome.mp3'
+  voice.muted=true
+  const p=voice.play()
+  if(p&&p.then)p.then(()=>{voice.pause();voice.currentTime=0;voice.muted=false}).catch(()=>{voice.muted=false})
+  else voice.muted=false
+ }catch{voice.muted=false}
+}
+
+export function preloadCue(part){
+ const id=resolveCue(part)
+ if(!id)return
+ try{preloader.src='keeper/'+id+'.mp3'}catch{}
+}
+
+export function silence(){
+ epoch++
+ clearTimeout(delay)
+ voice.onended=voice.onerror=null
+ voice.pause()
+}
+
+// Reuse the same audio element for the entire session, starting on a user gesture.
+export function narrate(parts,done=()=>{},fail=()=>{}){
+ silence()
+ const key=epoch
+ const list=(Array.isArray(parts)?parts:[parts]).filter(Boolean)
+ function play(i){
+  if(key!==epoch)return
+  if(i>=list.length){done();return}
+  const id=resolveCue(list[i])
+  if(!id){fail();return}
+  const entry=cues[id]
+  let triedFallback=false
+  const onFail=()=>{
+   if(key!==epoch)return
+   if(!triedFallback&&entry.legacy!==null&&entry.legacy!==undefined){
+    triedFallback=true
+    voice.src='guide/'+entry.legacy+'.mp3'
+    voice.play().catch(()=>{if(key===epoch){silence();fail()}})
+    return
+   }
+   silence();fail()
+  }
+  voice.onended=()=>{
+   if(key!==epoch)return
+   delay=setTimeout(()=>play(i+1),i===list.length-1?240:900)
+  }
+  voice.onerror=onFail
+  voice.src='keeper/'+id+'.mp3'
+  voice.play().catch(onFail)
+ }
+ play(0)
+}
+
+export function settle(spoken,begin){
+ const get=id=>document.getElementById(id)
+ const screen=get('settle'),orb=get('breathOrb'),cue=get('cue'),count=get('count')
+ let step=0,clock,finished=false,paused=false
+ screen.hidden=false
+ window.scrollTo(0,0)
+ cue.focus({preventScroll:true})
+ const stepCues=['welcome','settle','prepare','in','out','in','out','in','out','in','out','in','out',null]
+ function cancel(){clearTimeout(clock);silence()}
+ function finish(){
+  if(finished)return
+  finished=true;cancel();screen.hidden=true;begin()
+ }
+ function show(){
+  if(finished||paused)return
+  if(step===14)return finish()
+  const cycle=step>=3&&step<=12
+  const inhale=step%2===1
+  const duration=cycle?(inhale?4000:6000):[3100,4500,6100][step]||3400
+  count.textContent=cycle?'Breath '+(Math.floor((step-3)/2)+1)+' of 5':step===13?'Five breaths complete':'Before we begin'
+  cue.textContent=cycle?(inhale?'Breathe in':'Breathe out'):(spoken&&step<3?cues[stepCues[step]].text:lines[step])
+  orb.style.transitionDuration=duration+'ms'
+  orb.classList.toggle('full',cycle&&inhale)
+  if(step===12)preloadCue('voice_intro')
+  let elapsed=false,ended=!spoken
+  function advance(){if(elapsed&&ended&&!finished&&!paused){step++;show()}}
+  if(cycle||!spoken||step===13)clock=setTimeout(()=>{elapsed=true;advance()},duration)
+  if(step===13)ended=true
+  if(spoken&&step!==13){
+   narrate([stepCues[step]],()=>{
+    if(cycle){ended=true;advance()}
+    else clock=setTimeout(()=>{ended=true;elapsed=true;advance()},800)
+   },()=>{
+    if(!cycle)elapsed=true;spoken=false
+    get('settleNote').textContent='Audio unavailable. Follow the circle at your own pace.'
+    ended=true;advance()
+   })
+  }
+ }
+ get('breathPause').onclick=()=>{
+  paused=!paused
+  get('breathPause').textContent=paused?'Resume':'Pause'
+  if(paused){cancel();cue.textContent='Rest here. Breathe naturally.';orb.style.transitionDuration='0s';orb.classList.remove('full')}
+  else show()
+ }
+ get('skipBreaths').onclick=finish
+ show()
+}
