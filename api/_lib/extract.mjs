@@ -9,7 +9,7 @@ CRITICAL RULES:
 - Record ONLY what the participant actually described. If something is unmentioned, use null.
 - Preserve negations ("not floating", "isn't dying") and distinguish feared/expected events from observed outcomes.
 - If an image is unusual or impossible, keep it verbatim in "unusualDetails" and do NOT force it into a mismatched category.
-- Return ONLY a valid JSON object matching the schema below, with no prose outside the JSON.
+- Return ONLY a compact, single-line minified JSON object (no markdown fences, no extra whitespace, omit null/false/empty fields where possible) matching the schema below:
 
 JSON schema:
 {
@@ -84,8 +84,8 @@ export async function extractSceneFacts(sceneText, opts = {}) {
     model,
     system: EXTRACT_SYSTEM,
     userMessage: `Extract literal observed facts from this participant's scene:\n\n${formatted}`,
-    maxTokens: 900,
-    timeoutMs: opts.timeoutMs || 14_000,
+    maxTokens: 550,
+    timeoutMs: opts.timeoutMs || 12_000,
     fetchImpl: opts.fetchImpl
   })
 }

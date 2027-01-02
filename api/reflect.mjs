@@ -75,7 +75,7 @@ export async function handleReflectRequest(req, res, deps = {}) {
     const extracted = await extractFn(sceneText, { apiKey, fetchImpl: deps.fetchImpl })
 
     // 2. Deterministic catalog retrieval & policy filtering (with deterministic sceneText safety-net tags)
-    const retrieved = retrieveCatalogEntries(extracted, { sceneText, maxEntries: 14, rejectedThemes })
+    const retrieved = retrieveCatalogEntries(extracted, { sceneText, maxEntries: 9, rejectedThemes })
     const allowedSourceIds = [...retrieved.core, ...retrieved.entries].map(e => e.id)
 
     // 3. Grounded synthesis
