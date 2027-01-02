@@ -263,7 +263,7 @@ async function fetchReflection(){
  aiResult=null
  finish()
  const ctrl=typeof AbortController!=='undefined'?new AbortController():null
- const timerId=ctrl?setTimeout(()=>ctrl.abort(),28000):null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),45000):null
  try{
   const res=await fetch(REFLECT_URL,{
    method:'POST',
@@ -370,7 +370,7 @@ async function requestExploreTurn(userReply=''){
 
  let nextTurn=null
  const ctrl=typeof AbortController!=='undefined'?new AbortController():null
- const timerId=ctrl?setTimeout(()=>ctrl.abort(),24000):null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),35000):null
  try{
   const res=await fetch(EXPLORE_URL,{
    method:'POST',
@@ -441,7 +441,7 @@ async function requestExploreClosing(){
 
  let closing=null
  const ctrl=typeof AbortController!=='undefined'?new AbortController():null
- const timerId=ctrl?setTimeout(()=>ctrl.abort(),24000):null
+ const timerId=ctrl?setTimeout(()=>ctrl.abort(),35000):null
  try{
   const res=await fetch(EXPLORE_URL,{
    method:'POST',

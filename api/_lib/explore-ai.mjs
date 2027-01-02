@@ -133,29 +133,27 @@ function formatContext({
 }
 
 export async function generateExploreTurn(payload, opts = {}) {
-  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-opus-5-6'
+  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6'
   return callClaudeJson({
     apiKey: opts.apiKey,
     model,
     system: EXPLORE_TURN_SYSTEM,
     userMessage: formatContext(payload),
     maxTokens: 700,
-    temperature: 0.35,
-    timeoutMs: opts.timeoutMs || 22_000,
+    timeoutMs: opts.timeoutMs || 24_000,
     fetchImpl: opts.fetchImpl
   })
 }
 
 export async function generateExploreClosing(payload, opts = {}) {
-  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-opus-5-6'
+  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6'
   return callClaudeJson({
     apiKey: opts.apiKey,
     model,
     system: EXPLORE_CLOSING_SYSTEM,
     userMessage: formatContext(payload),
     maxTokens: 900,
-    temperature: 0.35,
-    timeoutMs: opts.timeoutMs || 24_000,
+    timeoutMs: opts.timeoutMs || 26_000,
     fetchImpl: opts.fetchImpl
   })
 }

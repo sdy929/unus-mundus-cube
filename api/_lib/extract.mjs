@@ -78,15 +78,14 @@ export async function extractSceneFacts(sceneText, opts = {}) {
     .map((label, i) => `${label}: ${sceneText[i] ? sceneText[i] : '(not described / left open)'}`)
     .join('\n')
 
-  const model = opts.model || process.env.ANTHROPIC_EXTRACT_MODEL || 'claude-sonnet-5-6'
+  const model = opts.model || process.env.ANTHROPIC_EXTRACT_MODEL || 'claude-haiku-4-5-20251001'
   return callClaudeJson({
     apiKey: opts.apiKey,
     model,
     system: EXTRACT_SYSTEM,
     userMessage: `Extract literal observed facts from this participant's scene:\n\n${formatted}`,
-    maxTokens: 1100,
-    temperature: 0.1,
-    timeoutMs: opts.timeoutMs || 15_000,
+    maxTokens: 900,
+    timeoutMs: opts.timeoutMs || 14_000,
     fetchImpl: opts.fetchImpl
   })
 }

@@ -152,8 +152,9 @@ export async function handleExploreRequest(req, res, deps = {}) {
         retiredTerms: mergedRetired
       }
     })
-  } catch {
-    res.status(200).json({ ok: false, fallback: true, reason: 'upstream_error' })
+  } catch (err) {
+    const reason = typeof err?.code === 'string' ? err.code : 'upstream_error'
+    res.status(200).json({ ok: false, fallback: true, reason })
   }
 }
 

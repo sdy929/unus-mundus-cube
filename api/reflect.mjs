@@ -74,8 +74,8 @@ export async function handleReflectRequest(req, res, deps = {}) {
     // 1. Symbolism-blind extraction
     const extracted = await extractFn(sceneText, { apiKey, fetchImpl: deps.fetchImpl })
 
-    // 2. Deterministic catalog retrieval & policy filtering
-    const retrieved = retrieveCatalogEntries(extracted, { maxEntries: 14, rejectedThemes })
+    // 2. Deterministic catalog retrieval & policy filtering (with deterministic sceneText safety-net tags)
+    const retrieved = retrieveCatalogEntries(extracted, { sceneText, maxEntries: 14, rejectedThemes })
     const allowedSourceIds = [...retrieved.core, ...retrieved.entries].map(e => e.id)
 
     // 3. Grounded synthesis
@@ -97,7 +97,12 @@ export async function handleReflectRequest(req, res, deps = {}) {
     })
 
     if (!validated.valid) {
-      res.status(200).json({ ok: false, fallback: true, reason: 'validation_failed' })
+      res.status(200).json({
+        ok: false,
+        fallback: true,
+        reason: 'validation_failed',
+        details: validated.reasons.slice(0, 5)
+      })
       return
     }
 
@@ -108,9 +113,10 @@ export async function handleReflectRequest(req, res, deps = {}) {
       selected: validated.cards,
       wholePicture: validated.wholePicture
     })
-  } catch {
+  } catch (err) {
     // Graceful silent fallback; never leak internal error traces or participant text
-    res.status(200).json({ ok: false, fallback: true, reason: 'upstream_error' })
+    const reason = typeof err?.code === 'string' ? err.code : 'upstream_error'
+    res.status(200).json({ ok: false, fallback: true, reason })
   }
 }
 

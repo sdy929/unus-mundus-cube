@@ -13,6 +13,20 @@ function normText(s) {
     .replaceAll('’', "'")
     .replaceAll('“', '"')
     .replaceAll('”', '"')
+    .replace(/\bi'm\b/g, 'i am')
+    .replace(/\bi'd\b/g, 'i would')
+    .replace(/\bi've\b/g, 'i have')
+    .replace(/\bit's\b/g, 'it is')
+    .replace(/\bthat's\b/g, 'that is')
+    .replace(/\bthere's\b/g, 'there is')
+    .replace(/\bthey're\b/g, 'they are')
+    .replace(/\bcan't\b/g, 'cannot')
+    .replace(/\bdon't\b/g, 'do not')
+    .replace(/\bdoesn't\b/g, 'does not')
+    .replace(/\bdidn't\b/g, 'did not')
+    .replace(/\bisn't\b/g, 'is not')
+    .replace(/\baren't\b/g, 'are not')
+    .replace(/\bwasn't\b/g, 'was not')
     .replace(/[^a-z0-9'\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -28,20 +42,53 @@ function buildBannedRegex(extraTerms = []) {
   return new RegExp('\\b(' + terms.map(escapeRe).join('|') + ')\\b', 'i')
 }
 
+function matchesSegments(segments, srcNorm) {
+  if (!srcNorm || !segments.length) return false
+  return segments.every(seg => srcNorm.includes(seg))
+}
+
+function stripWrappingQuotes(s) {
+  return String(s || '').trim().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
+}
+
+function cleanSourceId(sid) {
+  return String(sid || '').trim().replace(/^\[+|\]+$/g, '').trim()
+}
+
+function extractQuotePair(qItem, defaultTopic = 'scene') {
+  if (typeof qItem === 'string') {
+    return [defaultTopic, stripWrappingQuotes(qItem)]
+  }
+  if (Array.isArray(qItem)) {
+    return [String(qItem[0] || defaultTopic), stripWrappingQuotes(qItem[1])]
+  }
+  if (qItem && typeof qItem === 'object') {
+    const topic = String(qItem.topic || qItem.element || defaultTopic)
+    const text = stripWrappingQuotes(qItem.text ?? qItem.quote ?? qItem.excerpt ?? '')
+    return [topic, text]
+  }
+  return [defaultTopic, '']
+}
+
 function isGroundedQuote(quote, topic, sceneTextByTopic) {
-  const qNorm = normText(quote)
-  if (!qNorm || qNorm.length < 3) return false
+  const raw = stripWrappingQuotes(quote)
+  if (!raw) return false
+  // Allow ellipsis-joined exact fragments (e.g. "A blue metal box ... opposite bank") only if EVERY fragment matches verbatim
+  const segments = raw
+    .split(/\.{2,}|…/)
+    .map(normText)
+    .filter(s => s.length >= 3)
+  if (!segments.length) return false
+
   const topicNames = ['desert', 'cube', 'ladder', 'horse', 'storm', 'flowers']
   const idx = topicNames.indexOf(String(topic || '').toLowerCase())
   if (idx >= 0) {
     const srcNorm = normText(sceneTextByTopic[idx] || '')
-    if (srcNorm && srcNorm.includes(qNorm)) return true
+    if (matchesSegments(segments, srcNorm)) return true
   }
   // Fallback: check across all participant utterances in case topic was cross-referenced
-  return sceneTextByTopic.some(txt => {
-    const srcNorm = normText(txt || '')
-    return srcNorm && srcNorm.includes(qNorm)
-  })
+  const combinedNorm = normText(sceneTextByTopic.filter(Boolean).join(' '))
+  return matchesSegments(segments, combinedNorm)
 }
 
 function resolvePages(sourceIds) {
@@ -74,7 +121,9 @@ export function validateSynthesis(rawOutput, {
   // 1. Validate Cube Archetype block (optional but preferred)
   let archetype = null
   if (rawOutput.archetype && typeof rawOutput.archetype === 'object' && rawOutput.archetype.name) {
-    const archSrcIds = (rawOutput.archetype.sourceIds || []).filter(id => allowedSet.has(id) && CATALOG_PACK[id])
+    const archSrcIds = (rawOutput.archetype.sourceIds || [])
+      .map(cleanSourceId)
+      .filter(id => allowedSet.has(id) && CATALOG_PACK[id])
     const archExtraBan = archSrcIds.flatMap(id => CATALOG_PACK[id]?.neverSay || [])
     const archBanRe = buildBannedRegex(archExtraBan)
     const archText = `${rawOutput.archetype.name} ${rawOutput.archetype.subtype || ''} ${rawOutput.archetype.reason || ''}`
@@ -109,8 +158,9 @@ export function validateSynthesis(rawOutput, {
       continue
     }
 
-    // Filter sourceIds strictly against retrieved/compiled pack (never accept unknown IDs)
-    const rawIds = Array.isArray(c.sourceIds) ? c.sourceIds : []
+    // Filter sourceIds strictly against retrieved/compiled pack (never accept unknown IDs).
+    // Strip accidental brackets (e.g. "[cube.pos.visionary]") before allowlist check.
+    const rawIds = Array.isArray(c.sourceIds) ? c.sourceIds.map(cleanSourceId).filter(Boolean) : []
     const validIds = rawIds.filter(sid => allowedSet.has(sid) && CATALOG_PACK[sid])
     if (rawIds.length > 0 && validIds.length === 0) {
       reasons.push(`Card "${id}" cited only invalid/unretrieved source IDs`)
@@ -134,12 +184,12 @@ export function validateSynthesis(rawOutput, {
 
     // Verify quotes are exact substrings of participant's own words
     const rawQuotes = Array.isArray(c.quotes) ? c.quotes : []
+    const defaultTopic = Array.isArray(c.topics) && c.topics[0] ? String(c.topics[0]) : 'scene'
     const verifiedQuotes = []
     for (const qItem of rawQuotes) {
-      const topic = Array.isArray(qItem) ? qItem[0] : qItem?.topic
-      const text = Array.isArray(qItem) ? qItem[1] : qItem?.text
+      const [topic, text] = extractQuotePair(qItem, defaultTopic)
       if (isGroundedQuote(text, topic, sceneText)) {
-        verifiedQuotes.push([String(topic || 'scene'), String(text).trim()])
+        verifiedQuotes.push([topic, text])
       }
     }
     if (rawQuotes.length > 0 && verifiedQuotes.length === 0) {

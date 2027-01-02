@@ -28,25 +28,34 @@ export function deriveTagsFromExtraction(extracted = {}) {
   }
 
   const cube = extracted.cube || {}
-  if (cube.support === 'ground') tags.add('cube.base.ground')
-  if (cube.support === 'floating') tags.add('cube.base.floating')
-  if (cube.support === 'hill') tags.add('cube.base.hill')
-  if (cube.support === 'pedestal') tags.add('cube.base.pedestal')
-  if (cube.support === 'hollow') tags.add('cube.base.hollow')
-  if (cube.support === 'pyramid') tags.add('cube.base.pyramid')
+  const sup = String(cube.support || '').toLowerCase()
+  if (sup === 'ground' || sup === 'grounded' || sup === 'sand' || sup === 'earth') tags.add('cube.base.ground')
+  if (sup === 'floating' || sup === 'float' || sup === 'hovering' || sup === 'suspended' || sup === 'air') tags.add('cube.base.floating')
+  if (sup === 'hill' || sup === 'elevated' || sup === 'dune' || sup === 'rise') tags.add('cube.base.hill')
+  if (sup === 'pedestal' || sup === 'column' || sup === 'pillar') tags.add('cube.base.pedestal')
+  if (sup === 'hollow' || sup === 'cavity' || sup === 'sunken' || sup === 'pool') tags.add('cube.base.hollow')
+  if (sup === 'pyramid' || sup === 'buried') tags.add('cube.base.pyramid')
 
-  if (cube.contact === 'flat') tags.add('cube.touch.flat')
-  if (cube.contact === 'edge') tags.add('cube.touch.edge')
-  if (cube.contact === 'point') tags.add('cube.touch.point')
+  const con = String(cube.contact || '').toLowerCase()
+  if (con === 'flat' || con === 'face' || con === 'bottom') tags.add('cube.touch.flat')
+  if (con === 'edge') tags.add('cube.touch.edge')
+  if (con === 'point' || con === 'corner') tags.add('cube.touch.point')
   if (cube.horizonBisected) tags.add('cube.horizon-bisected')
   if (cube.interiorEmphasized) tags.add('cube.interior.emphasized')
-  if (cube.size) tags.add(`cube.size.${cube.size}`)
-  if (cube.distance) tags.add(`cube.distance.${cube.distance}`)
-  if (cube.materialFamily) tags.add(`cube.material.${cube.materialFamily}`)
-  if (cube.mobility) tags.add(`cube.mobility.${cube.mobility}`)
+  if (cube.size) tags.add(`cube.size.${String(cube.size).toLowerCase()}`)
+  if (cube.distance) tags.add(`cube.distance.${String(cube.distance).toLowerCase()}`)
+  if (cube.materialFamily) {
+    const mat = String(cube.materialFamily).toLowerCase()
+      .replace(/^wooden$/, 'wood').replace(/^metallic$/, 'metal')
+    tags.add(`cube.material.${mat}`)
+  }
+  if (cube.mobility) tags.add(`cube.mobility.${String(cube.mobility).toLowerCase()}`)
+  for (const sub of cube.subtypes || []) {
+    if (typeof sub === 'string' && sub.trim()) tags.add(`cube.subtype.${sub.trim().toLowerCase()}`)
+  }
 
   const desert = extracted.desert || {}
-  if (desert.terrain) tags.add(`desert.${desert.terrain}`)
+  if (desert.terrain) tags.add(`desert.${String(desert.terrain).toLowerCase()}`)
   if (desert.bare) tags.add('desert.bare')
   if (desert.cacti) tags.add('desert.cacti')
   if (desert.palms) tags.add('desert.palms')
@@ -54,10 +63,16 @@ export function deriveTagsFromExtraction(extracted = {}) {
   if (desert.time) tags.add('desert.time')
 
   const ladder = extracted.ladder || {}
-  if (ladder.position) tags.add(`ladder.pos.${ladder.position}`)
-  if (ladder.materialFamily) tags.add(`ladder.material.${ladder.materialFamily}`)
-  if (ladder.materialVsCube) tags.add(`ladder.material.${ladder.materialVsCube}`)
-  if (ladder.relativeHeight) tags.add(`ladder.height.${ladder.relativeHeight}`)
+  if (ladder.absent) tags.add('ladder.absent')
+  if (ladder.position) tags.add(`ladder.pos.${String(ladder.position).toLowerCase()}`)
+  if (ladder.isBridge) tags.add('ladder.pos.bridge')
+  if (ladder.materialFamily) {
+    const lmat = String(ladder.materialFamily).toLowerCase()
+      .replace(/^wooden$/, 'wood').replace(/^metallic$/, 'metal')
+    tags.add(`ladder.material.${lmat}`)
+  }
+  if (ladder.materialVsCube) tags.add(`ladder.material.${String(ladder.materialVsCube).toLowerCase()}`)
+  if (ladder.relativeHeight) tags.add(`ladder.height.${String(ladder.relativeHeight).toLowerCase()}`)
 
   const horse = extracted.horse || {}
   if (horse.absent) tags.add('horse.absent')
@@ -78,8 +93,49 @@ export function deriveTagsFromExtraction(extracted = {}) {
   return [...tags]
 }
 
-export function retrieveCatalogEntries(extracted = {}, { maxEntries = 14, rejectedThemes = [] } = {}) {
-  const activeTags = new Set(deriveTagsFromExtraction(extracted))
+function deriveSafetyNetTags(sceneText = []) {
+  const tags = []
+  const [d = '', c = '', l = '', h = '', w = '', f = ''] = sceneText.map(s => String(s || '').toLowerCase())
+  if (/\b(?:float|hover|suspend|mid-?air|in the air)\b/.test(c)) tags.push('cube.base.floating')
+  else if (/\b(?:hollow|cavity|sunk|pool)\b/.test(c)) tags.push('cube.base.hollow')
+  else if (/\bpyramid\b/.test(c)) tags.push('cube.base.pyramid')
+  else if (/\b(?:pedestal|column|pillar)\b/.test(c)) tags.push('cube.base.pedestal')
+  else if (/\b(?:hill|ridge|cliff)\b/.test(c)) tags.push('cube.base.hill')
+  else if (/\b(?:sand|ground|flat|bank|earth|sitting|resting)\b/.test(c)) tags.push('cube.base.ground')
+
+  if (/\b(?:flat|bottom|face)\b/.test(c)) tags.push('cube.touch.flat')
+  if (/\b(?:corner|point)\b/.test(c)) tags.push('cube.touch.point')
+  if (/\bedge\b/.test(c)) tags.push('cube.touch.edge')
+  if (/\bglass\b/.test(c)) tags.push('cube.material.glass')
+  if (/\b(?:stone|granite|marble|rock)\b/.test(c)) tags.push('cube.material.stone')
+  if (/\b(?:metal|steel|iron|gold|silver|copper|titanium|aluminum)\b/.test(c)) tags.push('cube.material.metal')
+  if (/\bwood(?:en)?\b/.test(c)) tags.push('cube.material.wood')
+
+  if (/\bno ladder\b|\bwithout a ladder\b/.test(l)) tags.push('ladder.absent')
+  else if (/\blean|against|reaches|connect/.test(l)) tags.push('ladder.pos.leaning')
+  else if (/\bflat|lying|laid\b/.test(l)) tags.push('ladder.pos.lying-down')
+
+  if (/\bno horse\b/.test(h)) tags.push('horse.absent')
+  if (/\bgraz/.test(h)) tags.push('horse.grazing')
+  if (/\bshelter/.test(h)) tags.push('horse.near-cube')
+
+  if (/\bno storm\b/.test(w)) tags.push('storm.loc.absent')
+  if (/\boverhead|above\b/.test(w)) tags.push('storm.loc.overhead')
+  if (/\brain\b/.test(w)) tags.push('storm.type.rain')
+
+  if (/\bno flowers?\b/.test(f)) tags.push('flowers.absent')
+  if (/\bbloom|open|thriv/.test(f)) tags.push('storm.effect.bloom')
+  if (/\bhorse\b[^.!?]{0,40}\beat/.test(f)) tags.push('horse.eats.flowers')
+  if (/\bdunes?\b/.test(d)) tags.push('desert.dunes')
+  if (/\bflat\b/.test(d)) tags.push('desert.flat')
+  return tags
+}
+
+export function retrieveCatalogEntries(extracted = {}, { sceneText = [], maxEntries = 14, rejectedThemes = [] } = {}) {
+  const activeTags = new Set([
+    ...deriveTagsFromExtraction(extracted),
+    ...deriveSafetyNetTags(sceneText)
+  ])
   const rejectedSet = new Set((rejectedThemes || []).map(s => String(s).toLowerCase()))
 
   const core = ALWAYS_INCLUDE_IDS

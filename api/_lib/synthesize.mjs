@@ -17,7 +17,8 @@ VOICE & METHODOLOGY:
   - NEVER invent sourceIds or page numbers. Cite ONLY exact sourceIds from the retrieved catalog pack.
   - NEVER mention or infer nationality/ethnicity, infidelity/affairs, divorce, pregnancy/abortion, PTSD/trauma diagnoses, eating disorders, depression, addiction, or sexual profiles.
   - NEVER re-introduce any rejected claim or retired theme.
-  - Every quote MUST be an exact verbatim substring from the participant's words.
+  - Every quote MUST be a short, exact, contiguous verbatim substring copied straight from the participant's words (do NOT paraphrase or insert "...").
+  - Copy sourceIds character-for-character from the [id] brackets in RETRIEVED CATALOG ENTRIES. If a card is a pure original observation with no matching retrieved entry, set "sourceIds": [].
 
 ARCHETYPE LABELING (REQUIRED WHEN CUBE POSITION IS KNOWN):
 - Participants want to clearly know which Cube category their scene falls into (e.g. "The Realist", "The Visionary", "The Principled", "The Perfectionist", "The Expatriate", "The Unsung Hero", "The Receptive", plus a subtype such as "The Lone Crusader", "The Principled Perfectionist", "The Quiet Rebel", "Stand My Ground", "The Intuitive", or "The Eccentric" if clearly observed) so they can remember and talk about it later.
@@ -89,15 +90,14 @@ export async function synthesizeReflection({
     catalogBlock
   ].filter(Boolean).join('\n')
 
-  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-opus-5-6'
+  const model = opts.model || process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6'
   return callClaudeJson({
     apiKey: opts.apiKey,
     model,
     system: SYNTHESIZE_SYSTEM,
     userMessage,
-    maxTokens: 1800,
-    temperature: 0.35,
-    timeoutMs: opts.timeoutMs || 26_000,
+    maxTokens: 2200,
+    timeoutMs: opts.timeoutMs || 32_000,
     fetchImpl: opts.fetchImpl
   })
 }
